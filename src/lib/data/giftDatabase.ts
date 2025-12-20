@@ -4,7 +4,8 @@
  * Scraped from Amazon Bestsellers on December 18, 2025.
  */
 
-import { NormalizedProduct, Retailer, VibeTag, Occasion, Relationship } from '@/lib/types/product';
+import { NormalizedProduct, Retailer } from '@/lib/types/product';
+import { VibeTag, Occasion, Relationship } from '@/lib/types/onboarding';
 
 export type GiftCategory =
   | 'tech'
