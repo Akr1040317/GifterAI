@@ -24,13 +24,16 @@ export default function ResultsPage() {
     setRecommendations,
     setIsGenerating,
     occasion,
+    isPrimeMember,
   } = useOnboardingStore();
 
   const [activeRecipientId, setActiveRecipientId] = useState<string>('');
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isSignupModalOpen, setIsSignupModalOpen] = useState(false);
-  const [signupTrigger, setSignupTrigger] = useState<'save_plan' | 'exit' | 'add_to_cart' | 'checkout'>('save_plan');
+  const [signupTrigger, setSignupTrigger] = useState<'save_plan' | 'exit' | 'add_to_cart' | 'checkout' | 'view_results' | 'save_cart'>('save_plan');
   const [showBanner, setShowBanner] = useState(true);
+  const [showResultsGate, setShowResultsGate] = useState(false);
+  const [hasSkippedResultsSignup, setHasSkippedResultsSignup] = useState(false);
 
   // Set initial active recipient
   useEffect(() => {
@@ -46,13 +49,33 @@ export default function ResultsPage() {
     }
   }, [recommendations, recipients, isGenerating]);
 
+  // Check if we should show results gate after recommendations are generated
+  useEffect(() => {
+    if (recommendations && !user && !hasSkippedResultsSignup) {
+      // Check localStorage for skip preference
+      if (typeof window !== 'undefined') {
+        const skipped = localStorage.getItem('skipped_results_signup');
+        if (!skipped) {
+          setShowResultsGate(true);
+        }
+      }
+    } else if (user) {
+      // User logged in, don't show gate
+      setShowResultsGate(false);
+    }
+  }, [recommendations, user, hasSkippedResultsSignup]);
+
   const generateRecommendations = async () => {
     setIsGenerating(true);
     try {
       const response = await fetch('/api/recommendations/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ recipients, occasion }),
+        body: JSON.stringify({ 
+          recipients, 
+          occasion,
+          isPrimeMember: isPrimeMember ?? undefined,
+        }),
       });
 
       if (response.ok) {
@@ -81,10 +104,19 @@ export default function ResultsPage() {
   const handleSignupSuccess = () => {
     setIsSignupModalOpen(false);
     setShowBanner(false);
+    setShowResultsGate(false);
     
     // If was trying to checkout, proceed
     if (signupTrigger === 'checkout') {
       handleCheckout();
+    }
+  };
+
+  const handleSkipResultsSignup = () => {
+    setShowResultsGate(false);
+    setHasSkippedResultsSignup(true);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('skipped_results_signup', 'true');
     }
   };
 
@@ -310,7 +342,7 @@ export default function ResultsPage() {
               Generate Recommendations
             </Button>
           </div>
-        ) : (
+        ) : showResultsGate ? null : (
           <>
             <LaneSection
               title="Safe Bets"
@@ -369,9 +401,21 @@ export default function ResultsPage() {
         onCheckout={() => handleSignupPrompt('checkout')}
       />
 
-      {/* Signup Modal */}
+      {/* Results Gate Signup Modal */}
+      {showResultsGate && (
+        <SignupModal
+          isOpen={true}
+          onClose={handleSkipResultsSignup}
+          onSuccess={handleSignupSuccess}
+          trigger="view_results"
+          allowSkip={true}
+          onSkip={handleSkipResultsSignup}
+        />
+      )}
+
+      {/* Other Signup Modals */}
       <SignupModal
-        isOpen={isSignupModalOpen}
+        isOpen={isSignupModalOpen && !showResultsGate}
         onClose={() => setIsSignupModalOpen(false)}
         onSuccess={handleSignupSuccess}
         trigger={signupTrigger}

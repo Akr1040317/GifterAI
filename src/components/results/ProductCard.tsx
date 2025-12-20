@@ -34,10 +34,12 @@ const getAmazonImageUrl = (asin: string, size: number = 500) => {
 const FALLBACK_IMAGE = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400"%3E%3Crect fill="%231a1a2e" width="400" height="400"/%3E%3Ctext fill="%234a4a5a" font-family="Arial" font-size="48" text-anchor="middle" x="200" y="200"%3E🎁%3C/text%3E%3Ctext fill="%234a4a5a" font-family="Arial" font-size="16" text-anchor="middle" x="200" y="240"%3EImage unavailable%3C/text%3E%3C/svg%3E';
 
 export function ProductCard({ product, recipientId, onAddToCart }: ProductCardProps) {
-  const { addToCart, setFeedback, feedback } = useOnboardingStore();
+  const { addToCart, setFeedback, feedback, isPrimeMember } = useOnboardingStore();
   const productFeedback = feedback[`${product.id}-${recipientId}`];
   const [imageError, setImageError] = useState(false);
   const [usingWidgetFallback, setUsingWidgetFallback] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [verificationError, setVerificationError] = useState<string | null>(null);
 
   // Get the best image URL for the product
   const getImageUrl = () => {
@@ -68,7 +70,65 @@ export function ProductCard({ product, recipientId, onAddToCart }: ProductCardPr
     }
   };
 
-  const handleAddToCart = () => {
+  const handleAddToCart = async () => {
+    // Verify product before adding to cart (only for Amazon products)
+    if (product.retailer === 'amazon') {
+      setIsVerifying(true);
+      setVerificationError(null);
+      
+      try {
+        const response = await fetch('/api/products/verify', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            productId: product.id,
+            isPrimeMember: isPrimeMember ?? undefined,
+          }),
+        });
+
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.error || 'Failed to verify product');
+        }
+
+        const { product: verifiedProduct } = await response.json();
+        
+        // Check for significant price changes (>10%)
+        const priceDiff = Math.abs(
+          (verifiedProduct.price.amountCents - product.price.amountCents) / product.price.amountCents
+        );
+        
+        if (priceDiff > 0.1) {
+          const priceChange = verifiedProduct.price.amountCents > product.price.amountCents ? 'increased' : 'decreased';
+          setVerificationError(
+            `Price ${priceChange} to $${(verifiedProduct.price.amountCents / 100).toFixed(2)}. Still add to cart?`
+          );
+          setIsVerifying(false);
+          return;
+        }
+
+        // Use verified product data
+        addToCart(recipientId, verifiedProduct.id);
+        onAddToCart?.();
+      } catch (error) {
+        console.error('Verification error:', error);
+        setVerificationError('Could not verify product. Add anyway?');
+        setIsVerifying(false);
+        return;
+      } finally {
+        setIsVerifying(false);
+      }
+    } else {
+      // For non-Amazon products, add directly
+      addToCart(recipientId, product.id);
+      onAddToCart?.();
+    }
+  };
+
+  const handleAddAnyway = () => {
+    setVerificationError(null);
     addToCart(recipientId, product.id);
     onAddToCart?.();
   };
@@ -189,10 +249,30 @@ export function ProductCard({ product, recipientId, onAddToCart }: ProductCardPr
           </p>
         )}
 
+        {/* Verification Error */}
+        {verificationError && (
+          <div className="mb-3 p-3 bg-yellow-500/20 border border-yellow-500/50 rounded-lg">
+            <p className="text-sm text-yellow-400 mb-2">{verificationError}</p>
+            <div className="flex gap-2">
+              <Button size="sm" onClick={handleAddAnyway} className="bg-yellow-500 hover:bg-yellow-400">
+                Add Anyway
+              </Button>
+              <Button size="sm" onClick={() => setVerificationError(null)} variant="outline">
+                Cancel
+              </Button>
+            </div>
+          </div>
+        )}
+
         {/* Actions */}
         <div className="flex items-center gap-2">
-          <Button size="sm" fullWidth onClick={handleAddToCart}>
-            Add to Cart
+          <Button 
+            size="sm" 
+            fullWidth 
+            onClick={handleAddToCart}
+            disabled={isVerifying}
+          >
+            {isVerifying ? 'Verifying...' : 'Add to Cart'}
           </Button>
           
           <a

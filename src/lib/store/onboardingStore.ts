@@ -32,6 +32,7 @@ interface OnboardingStore extends OnboardingState {
   // Actions - Step 2
   setOccasion: (occasion: Occasion) => void;
   setAcquisitionSource: (source: AcquisitionSource) => void;
+  setIsPrimeMember: (isPrime: boolean) => void;
   
   // Actions - Step 3
   setRecipientCount: (count: RecipientCount) => void;
@@ -76,6 +77,7 @@ interface OnboardingStore extends OnboardingState {
 const initialState: OnboardingState = {
   occasion: '',
   acquisitionSource: '',
+  isPrimeMember: null,
   recipientCount: '',
   recipients: [],
   currentRecipientIndex: 0,
@@ -136,6 +138,12 @@ export const useOnboardingStore = create<OnboardingStore>()(
       setAcquisitionSource: (acquisitionSource) =>
         set({
           acquisitionSource,
+          lastUpdatedAt: new Date().toISOString(),
+        }),
+      
+      setIsPrimeMember: (isPrime) =>
+        set({
+          isPrimeMember: isPrime,
           lastUpdatedAt: new Date().toISOString(),
         }),
       
@@ -420,7 +428,7 @@ export const selectCanProceedFromStep = (state: OnboardingStore, step: number): 
     case 1:
       return true;
     case 2:
-      return !!state.occasion && !!state.acquisitionSource;
+      return !!state.occasion && !!state.acquisitionSource && state.isPrimeMember !== null;
     case 3:
       return !!state.recipientCount;
     case 4:

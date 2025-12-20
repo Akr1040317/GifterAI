@@ -21,6 +21,11 @@ export const WALMART_API_KEY = process.env.WALMART_API_KEY || '';
 export const WALMART_AFFILIATE_ID = process.env.WALMART_AFFILIATE_ID || '';
 export const TARGET_API_KEY = process.env.TARGET_API_KEY || '';
 
+// RapidAPI & OpenAI Keys
+export const RAPIDAPI_KEY = process.env.RAPIDAPI_KEY || '';
+export const RAPIDAPI_HOST = process.env.RAPIDAPI_HOST || 'real-time-amazon-data.p.rapidapi.com';
+export const OPENAI_API_KEY = process.env.OPENAI_API_KEY || '';
+
 // Stripe Configuration
 export const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '';
 export const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || '';

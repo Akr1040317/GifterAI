@@ -105,6 +105,7 @@ export interface OnboardingState {
   // Step 2
   occasion: Occasion | '';
   acquisitionSource: AcquisitionSource | '';
+  isPrimeMember: boolean | null; // null = not asked yet
   
   // Step 3
   recipientCount: RecipientCount | '';

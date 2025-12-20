@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Recipient, Occasion } from '@/lib/types/onboarding';
 import { NormalizedProduct, RecommendationsByRecipient, LanedRecommendations } from '@/lib/types/product';
+import { searchProducts } from '@/lib/api/rapidapi';
+import { filterAndScoreProducts } from '@/lib/api/chatgpt';
+import { FEATURES } from '@/lib/config/api';
 import { 
   ALL_GIFTS, 
   CuratedGift, 
@@ -10,14 +13,26 @@ import {
 interface GenerateRequest {
   recipients: Recipient[];
   occasion?: Occasion;
+  isPrimeMember?: boolean;
 }
 
 export async function POST(request: NextRequest) {
+  console.log('[API] ========================================');
+  console.log('[API] /api/recommendations/generate: REQUEST RECEIVED');
+  console.log('[API] ========================================');
+  
   try {
     const body: GenerateRequest = await request.json();
-    const { recipients, occasion } = body;
+    const { recipients, occasion, isPrimeMember } = body;
+
+    console.log('[API] Request body:', {
+      recipientCount: recipients.length,
+      occasion: occasion || 'just_because',
+      isPrimeMember,
+    });
 
     if (!recipients || recipients.length === 0) {
+      console.error('[API] ERROR: No recipients provided');
       return NextResponse.json(
         { error: 'At least one recipient is required' },
         { status: 400 }
@@ -28,13 +43,23 @@ export async function POST(request: NextRequest) {
     const recommendations: RecommendationsByRecipient = {};
 
     for (const recipient of recipients) {
-      const recipientRecs = await generateForRecipient(recipient, occasion || 'just_because');
+      console.log(`[API] Generating recommendations for recipient: ${recipient.name}`);
+      const recipientRecs = await generateForRecipient(
+        recipient, 
+        occasion || 'just_because',
+        isPrimeMember
+      );
       recommendations[recipient.id] = recipientRecs;
+      console.log(`[API] Generated ${recipientRecs.items.length} products for ${recipient.name}`);
     }
 
+    console.log('[API] ========================================');
+    console.log('[API] Recommendations generated successfully');
+    console.log('[API] ========================================');
+    
     return NextResponse.json({ recommendations });
   } catch (error) {
-    console.error('Error generating recommendations:', error);
+    console.error('[API] ERROR generating recommendations:', error);
     return NextResponse.json(
       { error: 'Failed to generate recommendations' },
       { status: 500 }
@@ -43,6 +68,115 @@ export async function POST(request: NextRequest) {
 }
 
 async function generateForRecipient(
+  recipient: Recipient,
+  occasion: Occasion,
+  userIsPrime?: boolean
+): Promise<LanedRecommendations> {
+  console.log(`[API] generateForRecipient: ${recipient.name} (Prime: ${userIsPrime})`);
+  
+  // Try API-based approach first, fallback to static database
+  if (FEATURES.rapidApiEnabled) {
+    try {
+      return await generateWithAPI(recipient, occasion, userIsPrime);
+    } catch (error) {
+      console.error('[API] API-based generation failed, falling back to static database:', error);
+      // Fall through to static database fallback
+    }
+  }
+  
+  // Fallback to static database
+  console.log('[API] Using static database fallback');
+  return generateWithStaticDatabase(recipient, occasion);
+}
+
+/**
+ * Generate recommendations using RapidAPI + ChatGPT
+ * 
+ * FLOW:
+ * 1. RapidAPI Search → Gets 50 products from Amazon
+ * 2. ChatGPT Filtering → Scores and filters to top 18 products
+ * 3. Lane Assignment → Organizes into safe/personalized/unique
+ */
+async function generateWithAPI(
+  recipient: Recipient,
+  occasion: Occasion,
+  userIsPrime?: boolean
+): Promise<LanedRecommendations> {
+  console.log('[API] generateWithAPI: Using RapidAPI + ChatGPT');
+  
+  // Step 1: Search for products using RapidAPI
+  console.log('[API] Step 1: Calling RapidAPI search...');
+  const products = await searchProducts(recipient, occasion, 50, userIsPrime);
+  console.log(`[API] Step 1 Complete: Got ${products.length} products from RapidAPI`);
+  
+  if (products.length === 0) {
+    console.error('[API] ERROR: No products found from RapidAPI');
+    throw new Error('No products found from API');
+  }
+  
+  // Step 2: Filter and score using ChatGPT (or fallback scoring)
+  console.log('[API] Step 2: Calling ChatGPT for filtering/scoring...');
+  const scoredProducts = await filterAndScoreProducts(products, recipient, occasion);
+  console.log(`[API] Step 2 Complete: ChatGPT scored ${scoredProducts.length} products`);
+  
+  // Step 3: Organize into lanes
+  console.log('[API] Step 3: Organizing products into lanes...');
+  const safeProducts: NormalizedProduct[] = [];
+  const personalizedProducts: NormalizedProduct[] = [];
+  const uniqueProducts: NormalizedProduct[] = [];
+  
+  for (const { product, lane } of scoredProducts.slice(0, 18)) {
+    if (lane === 'safe' && safeProducts.length < 6) {
+      safeProducts.push(product);
+    } else if (lane === 'personalized' && personalizedProducts.length < 6) {
+      personalizedProducts.push(product);
+    } else if (lane === 'unique' && uniqueProducts.length < 6) {
+      uniqueProducts.push(product);
+    }
+  }
+  
+  // Fill remaining slots if needed
+  const allProducts = [...safeProducts, ...personalizedProducts, ...uniqueProducts];
+  if (allProducts.length < 18) {
+    for (const { product, lane } of scoredProducts.slice(allProducts.length)) {
+      if (safeProducts.length < 6 && !safeProducts.includes(product)) {
+        safeProducts.push(product);
+      } else if (personalizedProducts.length < 6 && !personalizedProducts.includes(product)) {
+        personalizedProducts.push(product);
+      } else if (uniqueProducts.length < 6 && !uniqueProducts.includes(product)) {
+        uniqueProducts.push(product);
+      }
+      if (allProducts.length >= 18) break;
+    }
+  }
+  
+  const finalProducts = [...safeProducts, ...personalizedProducts, ...uniqueProducts];
+  
+  console.log('[API] Step 3 Complete: Lane distribution:', {
+    safe: safeProducts.length,
+    personalized: personalizedProducts.length,
+    unique: uniqueProducts.length,
+    total: finalProducts.length,
+  });
+  
+  console.log('[API] generateWithAPI: COMPLETE');
+  
+  return {
+    recipientId: recipient.id,
+    generatedAt: new Date().toISOString(),
+    items: finalProducts,
+    lanes: {
+      safe: safeProducts.map(p => p.id),
+      personalized: personalizedProducts.map(p => p.id),
+      unique: uniqueProducts.map(p => p.id),
+    },
+  };
+}
+
+/**
+ * Fallback: Generate recommendations using static database
+ */
+function generateWithStaticDatabase(
   recipient: Recipient,
   occasion: Occasion
 ): Promise<LanedRecommendations> {
@@ -150,7 +284,7 @@ async function generateForRecipient(
   
   const allProducts = [...safeGifts, ...personalizedGifts, ...uniqueGifts].map(toProduct);
   
-  return {
+  return Promise.resolve({
     recipientId: recipient.id,
     generatedAt: new Date().toISOString(),
     items: allProducts,
@@ -159,7 +293,7 @@ async function generateForRecipient(
       personalized: personalizedGifts.map(g => g.id),
       unique: uniqueGifts.map(g => g.id),
     },
-  };
+  });
 }
 
 /**

@@ -1,0 +1,252 @@
+/**
+ * ChatGPT API Client
+ * Handles product filtering, scoring, and explanation generation
+ */
+
+import { OPENAI_API_KEY, API_CONFIG } from '@/lib/config/api';
+import { NormalizedProduct } from '@/lib/types/product';
+import { Recipient, Occasion } from '@/lib/types/onboarding';
+
+interface ScoredProduct {
+  product: NormalizedProduct;
+  score: number;
+  lane: 'safe' | 'personalized' | 'unique';
+  whyThisFits: string;
+}
+
+interface ChatGPTResponse {
+  products: Array<{
+    asin: string;
+    score: number;
+    lane: 'safe' | 'personalized' | 'unique';
+    whyThisFits: string;
+  }>;
+}
+
+/**
+ * Filter and score products using ChatGPT
+ * 
+ * WHEN THIS IS CALLED:
+ * - Called after RapidAPI returns 50 products
+ * - Uses ChatGPT to intelligently score and filter products
+ * - Assigns products to lanes (safe/personalized/unique)
+ * - Generates personalized "whyThisFits" explanations
+ */
+export async function filterAndScoreProducts(
+  products: NormalizedProduct[],
+  recipient: Recipient,
+  occasion: Occasion
+): Promise<ScoredProduct[]> {
+  console.log('[ChatGPT] ========================================');
+  console.log('[ChatGPT] filterAndScoreProducts: STARTING');
+  console.log('[ChatGPT] Products to filter:', products.length);
+  console.log('[ChatGPT] Recipient:', recipient.name);
+  console.log('[ChatGPT] ========================================');
+  
+  if (!OPENAI_API_KEY) {
+    console.warn('[ChatGPT] OPENAI_API_KEY not configured, using fallback scoring');
+    return products.map(p => ({
+      product: p,
+      score: 50, // Default score
+      lane: 'safe',
+      whyThisFits: 'Great gift option.',
+    }));
+  }
+
+  // Build prompt
+  const prompt = buildPrompt(products, recipient, occasion);
+
+  try {
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${OPENAI_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: 'gpt-4o-mini', // Cost-effective model
+        messages: [
+          {
+            role: 'system',
+            content: 'You are a gift recommendation expert. Analyze products and score them based on how well they match the recipient profile. Return JSON only.',
+          },
+          {
+            role: 'user',
+            content: prompt,
+          },
+        ],
+        response_format: { type: 'json_object' },
+        temperature: 0.7,
+        max_tokens: 2000,
+      }),
+    });
+
+    if (!response.ok) {
+      const error = await response.text();
+      console.error('ChatGPT API error:', error);
+      throw new Error(`ChatGPT API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const content = JSON.parse(data.choices[0].message.content);
+    
+    console.log('[ChatGPT] Response received:', {
+      model: data.model,
+      tokens: data.usage?.total_tokens,
+      productsReturned: content.products?.length || 0,
+    });
+    
+    const result = parseChatGPTResponse(content, products);
+    console.log('[ChatGPT] filterAndScoreProducts: COMPLETE');
+    console.log('[ChatGPT] ========================================');
+    return result;
+  } catch (error) {
+    console.error('[ChatGPT] ERROR calling ChatGPT:', error);
+    console.warn('[ChatGPT] Falling back to simple scoring');
+    // Fallback to simple scoring
+    return products.map(p => ({
+      product: p,
+      score: 50,
+      lane: 'safe',
+      whyThisFits: 'Great gift option.',
+    }));
+  }
+}
+
+/**
+ * Build prompt for ChatGPT
+ */
+function buildPrompt(
+  products: NormalizedProduct[],
+  recipient: Recipient,
+  occasion: Occasion
+): string {
+  const productsJson = products.map(p => ({
+    asin: p.retailerProductId,
+    title: p.title,
+    price: `$${(p.price.amountCents / 100).toFixed(2)}`,
+    rating: p.rating,
+    reviewCount: p.reviewCount,
+    brand: p.brand,
+  }));
+
+  return `Analyze these ${products.length} products for a gift recommendation:
+
+RECIPIENT PROFILE:
+- Name: ${recipient.name}
+- Relationship: ${recipient.relationship}
+- Age Range: ${recipient.ageRange || 'Not specified'}
+- Interests: ${recipient.interests.join(', ') || 'None specified'}
+- Vibe Tags: ${recipient.vibeTags.join(', ') || 'None'}
+- Budget: $${(recipient.budgetCents / 100).toFixed(2)}
+- Occasion: ${occasion}
+- Preferences: 
+  * Practical vs Sentimental: ${recipient.sliders.practicalSentimental}/100
+  * Safe vs Unique: ${recipient.sliders.safeUnique}/100
+  * Budget vs Premium: ${recipient.sliders.budgetPremium}/100
+
+PRODUCTS:
+${JSON.stringify(productsJson, null, 2)}
+
+TASK:
+1. Score each product 0-100 based on fit (consider: interests, vibes, occasion, price, rating, reviews)
+2. Assign each product to ONE lane:
+   - "safe": High rating (4.5+), high reviews (10k+), broad appeal
+   - "personalized": Strong interest match, good fit for recipient
+   - "unique": Matches vibes, niche appeal, lower review count
+3. Generate a 1-sentence "whyThisFits" explanation (max 100 chars)
+
+Return JSON in this format:
+{
+  "products": [
+    {
+      "asin": "B0XXX",
+      "score": 85,
+      "lane": "safe",
+      "whyThisFits": "Highly rated product that matches their interests."
+    }
+  ]
+}
+
+Rank products by score (highest first). Return top 18 products.`;
+}
+
+/**
+ * Parse ChatGPT response and merge with products
+ */
+function parseChatGPTResponse(
+  chatGptData: ChatGPTResponse,
+  products: NormalizedProduct[]
+): ScoredProduct[] {
+  const productMap = new Map(products.map(p => [p.retailerProductId, p]));
+  
+  return chatGptData.products
+    .map(item => {
+      const product = productMap.get(item.asin);
+      if (!product) return null;
+      
+      return {
+        product: {
+          ...product,
+          whyThisFits: item.whyThisFits,
+        },
+        score: item.score,
+        lane: item.lane,
+        whyThisFits: item.whyThisFits,
+      };
+    })
+    .filter((item): item is ScoredProduct => item !== null)
+    .sort((a, b) => b.score - a.score);
+}
+
+/**
+ * Generate whyThisFits explanation for a single product
+ */
+export async function generateWhyThisFits(
+  product: NormalizedProduct,
+  recipient: Recipient
+): Promise<string> {
+  if (!OPENAI_API_KEY) {
+    return product.whyThisFits || 'Great gift that matches their preferences.';
+  }
+
+  try {
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${OPENAI_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: 'gpt-4o-mini',
+        messages: [
+          {
+            role: 'system',
+            content: 'You are a gift recommendation expert. Generate a concise 1-sentence explanation (max 100 chars) for why this product fits the recipient.',
+          },
+          {
+            role: 'user',
+            content: `Product: ${product.title} ($${(product.price.amountCents / 100).toFixed(2)})
+Recipient: ${recipient.name}, ${recipient.relationship}
+Interests: ${recipient.interests.join(', ')}
+Vibe: ${recipient.vibeTags.join(', ')}
+
+Generate a short explanation why this product fits.`,
+          },
+        ],
+        temperature: 0.7,
+        max_tokens: 100,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`ChatGPT API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.choices[0].message.content.trim();
+  } catch (error) {
+    console.error('Error generating explanation:', error);
+    return product.whyThisFits || 'Great gift that matches their preferences.';
+  }
+}

@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useOnboardingStore } from '@/lib/store/onboardingStore';
+import { useAuthStore } from '@/lib/firebase/auth';
 import { Button } from '@/components/ui/Button';
+import { SignupModal } from '@/components/results/SignupModal';
 import { Retailer } from '@/lib/types/product';
 
 const retailerNames: Record<string, string> = {
@@ -16,7 +18,9 @@ const retailerNames: Record<string, string> = {
 
 export default function CartPage() {
   const { cart, recipients, removeFromCart, updateCartItemQuantity, clearCart } = useOnboardingStore();
+  const { user } = useAuthStore();
   const [checkingOut, setCheckingOut] = useState(false);
+  const [isSignupModalOpen, setIsSignupModalOpen] = useState(false);
 
   const formatPrice = (cents: number) => {
     return new Intl.NumberFormat('en-US', {
@@ -93,8 +97,49 @@ export default function CartPage() {
     );
   }
 
+  const handleSignupPrompt = () => {
+    if (!user) {
+      setIsSignupModalOpen(true);
+    }
+  };
+
+  const handleSignupSuccess = () => {
+    setIsSignupModalOpen(false);
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {/* Signup Banner */}
+      {!user && cart.items.length > 0 && (
+        <div className="bg-gradient-to-r from-[var(--coral-500)] to-[var(--purple-500)] p-4 rounded-xl mb-6">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
+                <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                </svg>
+              </div>
+              <div>
+                <p className="font-semibold text-white">
+                  Save your cart for later
+                </p>
+                <p className="text-sm text-white/80">
+                  Sign up to keep your items across devices and sessions
+                </p>
+              </div>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleSignupPrompt}
+              className="whitespace-nowrap bg-white text-[var(--coral-600)] hover:bg-[var(--gray-100)]"
+            >
+              Sign up free
+            </Button>
+          </div>
+        </div>
+      )}
+
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-3xl font-bold text-[var(--navy-900)] heading-display mb-2">
@@ -232,13 +277,33 @@ export default function CartPage() {
               </p>
             </div>
 
-            <Button
-              fullWidth
-              onClick={handleCheckout}
-              isLoading={checkingOut}
-            >
-              Checkout ({Object.keys(itemsByRetailer).length} retailers)
-            </Button>
+            {!user ? (
+              <div className="space-y-3">
+                <Button
+                  fullWidth
+                  onClick={handleSignupPrompt}
+                  variant="secondary"
+                >
+                  Sign up to checkout
+                </Button>
+                <Button
+                  fullWidth
+                  onClick={handleCheckout}
+                  isLoading={checkingOut}
+                  variant="outline"
+                >
+                  Continue without account ({Object.keys(itemsByRetailer).length} retailers)
+                </Button>
+              </div>
+            ) : (
+              <Button
+                fullWidth
+                onClick={handleCheckout}
+                isLoading={checkingOut}
+              >
+                Checkout ({Object.keys(itemsByRetailer).length} retailers)
+              </Button>
+            )}
 
             <p className="text-xs text-[var(--gray-500)] text-center mt-4">
               You&apos;ll complete your purchase directly on each retailer&apos;s website
@@ -271,6 +336,14 @@ export default function CartPage() {
           </div>
         </div>
       </div>
+
+      {/* Signup Modal */}
+      <SignupModal
+        isOpen={isSignupModalOpen}
+        onClose={() => setIsSignupModalOpen(false)}
+        onSuccess={handleSignupSuccess}
+        trigger="save_cart"
+      />
     </div>
   );
 }

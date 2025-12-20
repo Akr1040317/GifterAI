@@ -10,7 +10,9 @@ interface SignupModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
-  trigger: 'save_plan' | 'exit' | 'add_to_cart' | 'checkout';
+  trigger: 'save_plan' | 'exit' | 'add_to_cart' | 'checkout' | 'view_results' | 'save_cart';
+  allowSkip?: boolean;
+  onSkip?: () => void;
 }
 
 const triggerMessages = {
@@ -30,9 +32,17 @@ const triggerMessages = {
     title: 'Sign up to checkout',
     subtitle: 'Create a free account to proceed with your purchase.',
   },
+  view_results: {
+    title: 'See your personalized recommendations',
+    subtitle: 'Sign up free to view your custom gift recommendations and save them for later.',
+  },
+  save_cart: {
+    title: 'Save your cart for later',
+    subtitle: 'Create a free account to keep your cart items across devices and sessions.',
+  },
 };
 
-export function SignupModal({ isOpen, onClose, onSuccess, trigger }: SignupModalProps) {
+export function SignupModal({ isOpen, onClose, onSuccess, trigger, allowSkip = false, onSkip }: SignupModalProps) {
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [magicLinkSent, setMagicLinkSent] = useState(false);
@@ -170,6 +180,17 @@ export function SignupModal({ isOpen, onClose, onSuccess, trigger }: SignupModal
             <p className="text-xs text-[var(--dark-500)] mt-4">
               By signing up, you agree to our Terms of Service and Privacy Policy
             </p>
+
+            {allowSkip && onSkip && (
+              <Button
+                variant="ghost"
+                fullWidth
+                onClick={onSkip}
+                className="mt-3 text-[var(--dark-400)] hover:text-white"
+              >
+                Skip for now
+              </Button>
+            )}
           </>
         )}
       </div>

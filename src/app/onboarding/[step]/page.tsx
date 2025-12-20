@@ -11,6 +11,7 @@ import { DatePicker } from '@/components/ui/DatePicker';
 import { RecipientBuilder } from '@/components/wizard/RecipientBuilder';
 import { InterestSelector } from '@/components/wizard/InterestSelector';
 import { PreferenceSliders } from '@/components/wizard/PreferenceSliders';
+import { OnboardingSignupPrompt } from '@/components/wizard/OnboardingSignupPrompt';
 import {
   Occasion,
   AcquisitionSource,
@@ -60,7 +61,7 @@ function Step1Welcome() {
 }
 
 function Step2Intent() {
-  const { occasion, acquisitionSource, setOccasion, setAcquisitionSource } = useOnboardingStore();
+  const { occasion, acquisitionSource, isPrimeMember, setOccasion, setAcquisitionSource, setIsPrimeMember } = useOnboardingStore();
 
   const occasions: { value: Occasion; label: string; icon: string }[] = [
     { value: 'christmas', label: 'Christmas', icon: '🎄' },
@@ -134,6 +135,49 @@ function Step2Intent() {
           ))}
         </div>
       </div>
+
+      <div>
+        <label className="block mb-3 text-sm font-medium text-[var(--dark-200)]">
+          Are you an Amazon Prime member?
+        </label>
+        <p className="text-xs text-[var(--dark-400)] mb-3">
+          This helps us show accurate delivery dates
+        </p>
+        <div className="flex gap-3">
+          <button
+            onClick={() => setIsPrimeMember(true)}
+            className={`
+              flex-1 p-4 rounded-xl border-2 transition-all duration-200
+              ${
+                isPrimeMember === true
+                  ? 'border-[var(--coral-500)] bg-[var(--coral-500)]/20'
+                  : 'border-[var(--dark-700)] hover:border-[var(--dark-600)] bg-[var(--dark-800)]'
+              }
+            `}
+          >
+            <div className="flex items-center justify-center gap-2">
+              <span className="text-2xl">✓</span>
+              <span className="text-white font-medium">Yes, I'm Prime</span>
+            </div>
+          </button>
+          <button
+            onClick={() => setIsPrimeMember(false)}
+            className={`
+              flex-1 p-4 rounded-xl border-2 transition-all duration-200
+              ${
+                isPrimeMember === false
+                  ? 'border-[var(--coral-500)] bg-[var(--coral-500)]/20'
+                  : 'border-[var(--dark-700)] hover:border-[var(--dark-600)] bg-[var(--dark-800)]'
+              }
+            `}
+          >
+            <div className="flex items-center justify-center gap-2">
+              <span className="text-2xl">✗</span>
+              <span className="text-white font-medium">No</span>
+            </div>
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -181,6 +225,9 @@ function Step3RecipientCount() {
           </button>
         ))}
       </div>
+
+      {/* Show signup prompt after recipient count is selected */}
+      {recipientCount && <OnboardingSignupPrompt />}
     </div>
   );
 }
