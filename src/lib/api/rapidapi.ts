@@ -6,6 +6,7 @@
 import { RAPIDAPI_KEY, RAPIDAPI_HOST, API_CONFIG } from '@/lib/config/api';
 import { NormalizedProduct, Availability, ProductDelivery, DeliveryConfidence } from '@/lib/types/product';
 import { Recipient, Occasion } from '@/lib/types/onboarding';
+import { getCategoryFromInterests } from '@/lib/api/recommendations/queryGenerator';
 
 interface RapidApiProduct {
   asin: string;
@@ -303,17 +304,20 @@ function normalizeProduct(rapidProduct: RapidApiProduct, userIsPrime?: boolean):
 
 /**
  * Map recipient preferences to RapidAPI search parameters
+ * Uses smart query generation when available
  */
-export function buildSearchParams(
+export async function buildSearchParams(
   recipient: Recipient,
   occasion: Occasion,
-  userIsPrime?: boolean
-): Record<string, string | number | boolean> {
+  userIsPrime?: boolean,
+  smartQuery?: string
+): Promise<Record<string, string | number | boolean>> {
   console.log('[RapidAPI] buildSearchParams:', { 
     recipient: recipient.name, 
     occasion, 
     budget: recipient.budgetCents,
-    userIsPrime 
+    userIsPrime,
+    smartQuery 
   });
   const params: Record<string, string | number | boolean> = {
     country: 'US',
@@ -326,64 +330,56 @@ export function buildSearchParams(
   params.min_price = minPrice;
   params.max_price = maxPrice;
 
-  // Category mapping based on recipient type and interests
-  const categoryMap: Record<string, string> = {
-    kids: 'toys-and-games',
-    teens: 'toys-and-games',
-    parents: 'home',
-    grandparents: 'home',
-    him: 'electronics',
-    her: 'beauty',
-    friend: 'electronics',
-    coworker: 'electronics',
-  };
-
-  // Determine category from relationship
-  const relationshipMap: Record<string, string> = {
-    child: 'kids',
-    parent: 'parents',
-    grandparent: 'grandparents',
-    spouse: 'him',
-    partner: 'him',
-    friend: 'friend',
-    coworker: 'coworker',
-  };
-
-  const recipientType = relationshipMap[recipient.relationship] || 'friend';
-  const category = categoryMap[recipientType] || 'toys-and-games';
-  params.category_id = category;
-
-  // Build search query from interests and occasion
-  const queryParts: string[] = [];
-  
-  // Add occasion keywords
-  const occasionKeywords: Record<Occasion, string[]> = {
-    christmas: ['christmas', 'holiday', 'gift'],
-    birthday: ['birthday', 'gift'],
-    anniversary: ['anniversary', 'gift'],
-    valentines: ['valentine', 'romantic'],
-    mothers_day: ['mother', 'mom'],
-    fathers_day: ['father', 'dad'],
-    graduation: ['graduation', 'congratulations'],
-    wedding: ['wedding', 'bridal'],
-    baby_shower: ['baby', 'newborn'],
-    housewarming: ['housewarming', 'home'],
-    thank_you: ['thank you', 'appreciation', 'gift'],
-    just_because: [],
-    other: ['gift'],
-  };
-
-  if (occasionKeywords[occasion].length > 0) {
-    queryParts.push(...occasionKeywords[occasion].slice(0, 1));
-  }
-
-  // Add top interests
-  if (recipient.interests.length > 0) {
-    queryParts.push(recipient.interests[0]);
-  }
-
-  if (queryParts.length > 0) {
-    params.query = queryParts.join(' ');
+  // Use smart query if provided, otherwise fallback to simple query
+  if (smartQuery) {
+    params.query = smartQuery;
+    // Try to infer category from query
+    const category = inferCategoryFromQuery(smartQuery, recipient.interests);
+    if (category) {
+      params.category_id = category;
+    }
+  } else {
+    // Fallback: Build simple query from interests
+    const queryParts: string[] = [];
+    
+    // Add top 2 interests (more specific)
+    if (recipient.interests.length > 0) {
+      queryParts.push(recipient.interests[0]);
+      if (recipient.interests.length > 1 && recipient.interests[1].length > 3) {
+        queryParts.push(recipient.interests[1]);
+      }
+    }
+    
+    // Only add occasion if it's not Christmas (too generic)
+    if (occasion !== 'christmas' && occasion !== 'just_because') {
+      const occasionKeywords: Record<Occasion, string[]> = {
+        birthday: ['birthday'],
+        anniversary: ['anniversary'],
+        valentines: ['valentine'],
+        mothers_day: [],
+        fathers_day: [],
+        graduation: ['graduation'],
+        wedding: ['wedding'],
+        baby_shower: ['baby'],
+        housewarming: ['housewarming'],
+        thank_you: [],
+        christmas: [],
+        just_because: [],
+        other: [],
+      };
+      
+      if (occasionKeywords[occasion]?.length > 0) {
+        queryParts.push(...occasionKeywords[occasion]);
+      }
+    }
+    
+    if (queryParts.length > 0) {
+      params.query = queryParts.join(' ');
+    }
+    
+    // Category mapping based on interests, not just relationship
+    const category = getCategoryFromInterests(recipient.interests);
+    params.category_id = category;
   }
 
   // Sort by relevance or reviews based on preferences
@@ -416,6 +412,30 @@ export function buildSearchParams(
 }
 
 /**
+ * Infer category from search query and interests
+ */
+function inferCategoryFromQuery(query: string, interests: string[]): string | undefined {
+  const queryLower = query.toLowerCase();
+  
+  // Check interests first
+  const categoryFromInterests = getCategoryFromInterests(interests);
+  if (categoryFromInterests !== 'toys-and-games') {
+    return categoryFromInterests;
+  }
+  
+  // Infer from query keywords
+  if (queryLower.includes('golf') || queryLower.includes('sport')) return 'sporting-goods';
+  if (queryLower.includes('cook') || queryLower.includes('kitchen')) return 'kitchen';
+  if (queryLower.includes('tech') || queryLower.includes('gadget') || queryLower.includes('electronic')) return 'electronics';
+  if (queryLower.includes('book') || queryLower.includes('read')) return 'books';
+  if (queryLower.includes('fashion') || queryLower.includes('clothing')) return 'fashion';
+  if (queryLower.includes('tool') || queryLower.includes('woodwork')) return 'tools';
+  if (queryLower.includes('home') || queryLower.includes('decor')) return 'home';
+  
+  return undefined; // Let API decide
+}
+
+/**
  * Search for products using RapidAPI
  * 
  * WHEN THIS IS CALLED:
@@ -427,7 +447,8 @@ export async function searchProducts(
   recipient: Recipient,
   occasion: Occasion,
   limit: number = 50,
-  userIsPrime?: boolean
+  userIsPrime?: boolean,
+  searchQuery?: string
 ): Promise<NormalizedProduct[]> {
   console.log('[RapidAPI] ========================================');
   console.log('[RapidAPI] searchProducts: STARTING');
@@ -435,6 +456,7 @@ export async function searchProducts(
   console.log('[RapidAPI] Occasion:', occasion);
   console.log('[RapidAPI] Budget:', `$${(recipient.budgetCents / 100).toFixed(2)}`);
   console.log('[RapidAPI] User is Prime:', userIsPrime);
+  console.log('[RapidAPI] Search Query:', searchQuery || 'auto-generated');
   console.log('[RapidAPI] ========================================');
   
   if (!RAPIDAPI_KEY) {
@@ -442,7 +464,7 @@ export async function searchProducts(
     throw new Error('RAPIDAPI_KEY not configured');
   }
 
-  const params = buildSearchParams(recipient, occasion, userIsPrime);
+  const params = await buildSearchParams(recipient, occasion, userIsPrime, searchQuery);
   const url = `https://${RAPIDAPI_HOST}/search`;
 
   let allProducts: NormalizedProduct[] = [];
@@ -680,41 +702,54 @@ export async function getBestsellersByCategory(
 
 /**
  * Map recipient profile to relevant Amazon bestseller categories
+ * Uses interests primarily, not just relationship
  */
 export function getBestsellerCategoriesForRecipient(recipient: Recipient): string[] {
   const categories: string[] = [];
 
-  // Map relationship to categories
-  const relationshipMap: Record<string, string[]> = {
-    child: ['toys-and-games', 'books'],
-    parent: ['home', 'fashion'],
-    grandparent: ['home', 'books'],
-    spouse: ['fashion', 'automotive'],
-    partner: ['fashion', 'automotive'],
-    friend: ['sporting-goods', 'fashion'],
-    coworker: ['books', 'fashion'],
-  };
-
-  if (recipient.relationship && relationshipMap[recipient.relationship]) {
-    categories.push(...relationshipMap[recipient.relationship]);
-  }
-
-  // Map interests to categories
+  // Map interests to categories (prioritize interests over relationship)
   const interestMap: Record<string, string> = {
-    'cars': 'automotive',
-    'automotive': 'automotive',
+    // Tech & Electronics
+    'coding': 'electronics',
+    'programming': 'electronics',
+    'tech': 'electronics',
+    'gadgets': 'electronics',
+    'electronics': 'electronics',
+    
+    // Sports & Outdoors
+    'golf': 'sporting-goods',
     'sports': 'sporting-goods',
     'fitness': 'sporting-goods',
-    'gardening': 'lawn-garden',
+    'yoga': 'sporting-goods',
     'outdoor': 'sporting-goods',
-    'fashion': 'fashion',
-    'clothing': 'fashion',
+    'hiking': 'sporting-goods',
+    'camping': 'sporting-goods',
+    
+    // Hobbies & Crafts
+    'woodworking': 'tools',
+    'crafting': 'arts-crafts',
+    'drawing': 'arts-crafts',
+    'art': 'arts-crafts',
+    'photography': 'electronics',
+    
+    // Home & Kitchen
+    'cooking': 'kitchen',
+    'baking': 'kitchen',
+    'home': 'home',
+    'gardening': 'lawn-garden',
+    
+    // Entertainment
+    'board games': 'toys-and-games',
+    'gaming': 'electronics',
     'books': 'books',
     'reading': 'books',
-    'toys': 'toys-and-games',
-    'games': 'toys-and-games',
+    
+    // Fashion & Beauty
+    'fashion': 'fashion',
+    'clothing': 'fashion',
   };
 
+  // First, map interests to categories
   recipient.interests.forEach(interest => {
     const lowerInterest = interest.toLowerCase();
     for (const [key, category] of Object.entries(interestMap)) {
@@ -724,8 +759,26 @@ export function getBestsellerCategoriesForRecipient(recipient: Recipient): strin
     }
   });
 
-  // Return top 3 categories to avoid too many API calls
-  return categories.slice(0, 3);
+  // If no categories from interests, use relationship as fallback
+  if (categories.length === 0) {
+    const relationshipMap: Record<string, string[]> = {
+      child: ['toys-and-games', 'books'],
+      parent: ['home', 'fashion'],
+      grandparent: ['home', 'books'],
+      spouse: ['fashion'],
+      partner: ['fashion'],
+      friend: ['sporting-goods', 'fashion'],
+      coworker: ['books', 'fashion'],
+      boss: ['books', 'fashion'], // Professional gifts
+    };
+
+    if (recipient.relationship && relationshipMap[recipient.relationship]) {
+      categories.push(...relationshipMap[recipient.relationship]);
+    }
+  }
+
+  // Return top 2 categories to avoid too many API calls and keep it focused
+  return categories.slice(0, 2).length > 0 ? categories.slice(0, 2) : ['toys-and-games'];
 }
 
 /**
@@ -761,8 +814,14 @@ export async function getBestsellersForRecipient(
         userIsPrime
       );
 
+      // Filter products to match recipient interests before adding
+      const { isProductRelevant } = await import('@/lib/api/recommendations/queryGenerator');
+      const relevantProducts = products.filter(p => isProductRelevant(p, recipient));
+
+      console.log(`[RapidAPI] Category ${category}: ${products.length} products, ${relevantProducts.length} relevant`);
+
       // Deduplicate by ASIN
-      for (const product of products) {
+      for (const product of relevantProducts) {
         if (!seenAsins.has(product.retailerProductId)) {
           seenAsins.add(product.retailerProductId);
           allProducts.push(product);

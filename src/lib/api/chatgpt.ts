@@ -153,24 +153,38 @@ RECIPIENT PROFILE:
 PRODUCTS WITH METRICS:
 ${JSON.stringify(productsJson, null, 2)}
 
+STRICT FILTERING RULES:
+- REJECT products that don't match recipient's interests (score 0-20)
+- REJECT products inappropriate for relationship (e.g., kids toys for boss)
+- REJECT products outside age range (e.g., toddler items for adults)
+- REJECT products that are clearly wrong (e.g., Christmas decorations for someone interested in coding)
+- Only include products that genuinely fit the recipient profile
+
 SCORING GUIDELINES:
-1. Personal Fit (40% weight): Match interests, vibes, occasion, relationship
-2. Popularity (30% weight): 
-   - Prioritize products with 10,000+ reviews (+10 points) - indicates proven quality
-   - Prioritize bestsellers (+5 points) - proven popular choice
-   - Higher review counts = more trusted by customers
-3. Quality (20% weight): Rating 4.5+ = high quality
+1. Relevance (50% weight): Does it actually match their interests and needs?
+   - Strong interest match: 80-100 points
+   - Partial match: 40-79 points
+   - Weak/no match: 0-39 points (REJECT)
+2. Popularity (25% weight): 
+   - 10,000+ reviews: +10 points
+   - Bestseller status: +5 points
+   - But ONLY if relevant (popularity doesn't override relevance)
+3. Quality (15% weight): Rating 4.5+ = high quality
 4. Price Fit (10% weight): Within 60-120% of budget is ideal
 
 TASK:
-1. Score each product 0-100 based on the guidelines above
-2. Assign each product to ONE lane:
-   - "safe": High rating (4.5+), high reviews (10k+), bestseller status, broad appeal
-   - "personalized": Strong interest match, good fit for recipient, may have fewer reviews
-   - "unique": Matches vibes, niche appeal, distinctive option
-3. Generate a 1-sentence "whyThisFits" explanation (max 100 chars)
-   - If bestseller or high reviews, mention popularity: "Popular choice with 15k+ reviews"
-   - If matches interests, mention that: "Perfect for their interest in [interest]"
+1. FIRST: Filter out irrelevant products (score 0-30) - these should NOT be included
+2. Score remaining products 0-100 based on guidelines above
+3. Assign each product to ONE lane:
+   - "safe": High rating (4.5+), high reviews (10k+), bestseller status, broad appeal, RELEVANT
+   - "personalized": Strong interest match, good fit for recipient, RELEVANT
+   - "unique": Matches vibes, niche appeal, distinctive option, RELEVANT
+4. Generate a 1-sentence "whyThisFits" explanation (max 100 chars)
+   - Must explain WHY it fits their interests/profile
+   - If bestseller or high reviews, mention: "Popular [interest] choice with 15k+ reviews"
+   - Be specific: "Perfect for [interest] enthusiasts" not generic "Great gift"
+
+CRITICAL: Only return products that genuinely match the recipient. Better to return fewer high-quality matches than many irrelevant ones.
 
 Return JSON in this format:
 {
@@ -184,7 +198,9 @@ Return JSON in this format:
   ]
 }
 
-Rank products by score (highest first). Return top 18 products.`;
+Rank products by score (highest first). 
+IMPORTANT: Only return products with score 40+ (reject irrelevant ones).
+Return top 18 RELEVANT products. If fewer than 18 are relevant, return only those.`;
 }
 
 /**

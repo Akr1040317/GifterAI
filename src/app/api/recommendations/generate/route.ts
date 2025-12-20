@@ -15,6 +15,7 @@ import {
   batchCacheProducts 
 } from '@/lib/firebase/products';
 import { scoreProducts } from '@/lib/api/recommendations/scoring';
+import { generateSearchQueries, isProductRelevant } from '@/lib/api/recommendations/queryGenerator';
 import { 
   ALL_GIFTS, 
   CuratedGift, 
@@ -157,34 +158,71 @@ async function generateWithAPI(
     console.warn('[API] Error fetching bestsellers, continuing without them:', error);
   }
   
-  // Step 2: Search for personalized products using RapidAPI
-  console.log('[API] Step 2: Calling RapidAPI search...');
-  const searchProducts_result = await searchProducts(recipient, occasion, 50, userIsPrime);
-  console.log(`[API] Step 2 Complete: Got ${searchProducts_result.length} products from RapidAPI`);
+  // Step 2: Generate smart search queries using ChatGPT
+  console.log('[API] Step 2a: Generating smart search queries...');
+  const searchQueries = await generateSearchQueries(recipient, occasion);
+  console.log(`[API] Generated ${searchQueries.length} search queries`);
   
-  if (searchProducts_result.length === 0 && bestsellers.length === 0) {
+  // Step 2b: Search for personalized products using RapidAPI with smart queries
+  console.log('[API] Step 2b: Calling RapidAPI search with smart queries...');
+  const searchProducts_results: NormalizedProduct[] = [];
+  
+  // Use first smart query (most relevant)
+  if (searchQueries.length > 0) {
+    const primaryQuery = searchQueries[0];
+    console.log(`[API] Using primary query: "${primaryQuery.query}" (${primaryQuery.reasoning})`);
+    const primaryResults = await searchProducts(recipient, occasion, 30, userIsPrime, primaryQuery.query);
+    searchProducts_results.push(...primaryResults);
+  }
+  
+  // Use additional queries if we need more products
+  if (searchProducts_results.length < 30 && searchQueries.length > 1) {
+    for (const query of searchQueries.slice(1, 3)) {
+      try {
+        const results = await searchProducts(recipient, occasion, 15, userIsPrime, query.query);
+        searchProducts_results.push(...results);
+        if (searchProducts_results.length >= 50) break;
+      } catch (error) {
+        console.warn(`[API] Error with query "${query.query}":`, error);
+      }
+    }
+  }
+  
+  // Filter products for relevance before combining
+  const relevantSearchProducts = searchProducts_results.filter(p => isProductRelevant(p, recipient));
+  console.log(`[API] Step 2 Complete: Got ${searchProducts_results.length} products, ${relevantSearchProducts.length} relevant`);
+  
+  if (relevantSearchProducts.length === 0 && bestsellers.length === 0) {
     console.error('[API] ERROR: No products found from RapidAPI or bestsellers');
     throw new Error('No products found from API');
   }
   
   // Step 3: Combine bestsellers + search results (deduplicate by ASIN)
+  // Prioritize search results over bestsellers since they're more personalized
   console.log('[API] Step 3: Combining bestsellers + search results...');
   const allProductsMap = new Map<string, NormalizedProduct>();
   
-  // Add bestsellers first (they get priority)
-  bestsellers.forEach(p => {
+  // Add search results first (they're more personalized)
+  relevantSearchProducts.forEach(p => {
     allProductsMap.set(p.retailerProductId, p);
   });
   
-  // Add search results (don't overwrite bestsellers)
-  searchProducts_result.forEach(p => {
+  // Add bestsellers (don't overwrite search results, but fill gaps)
+  // Only add bestsellers that are relevant
+  const relevantBestsellers = bestsellers.filter(p => isProductRelevant(p, recipient));
+  relevantBestsellers.forEach(p => {
     if (!allProductsMap.has(p.retailerProductId)) {
       allProductsMap.set(p.retailerProductId, p);
     }
   });
   
   const allProducts = Array.from(allProductsMap.values());
-  console.log(`[API] Step 3 Complete: Combined to ${allProducts.length} unique products (${bestsellers.length} bestsellers, ${searchProducts_result.length} search)`);
+  console.log(`[API] Step 3 Complete: Combined to ${allProducts.length} unique products (${relevantBestsellers.length} relevant bestsellers, ${relevantSearchProducts.length} relevant search)`);
+  
+  // If we don't have enough products, log a warning
+  if (allProducts.length < 10) {
+    console.warn(`[API] WARNING: Only ${allProducts.length} relevant products found. Consider expanding search.`);
+  }
   
   // Step 4: Get cached popularity data
   console.log('[API] Step 4: Fetching cached popularity data...');
