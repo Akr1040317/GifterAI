@@ -61,6 +61,17 @@ interface RapidApiProductDetailsResponse {
   };
 }
 
+interface RapidApiBestsellerResponse {
+  status: string;
+  data?: {
+    products: RapidApiProduct[];
+  };
+  error?: {
+    message: string;
+    code: number;
+  };
+}
+
 /**
  * Extract price in cents from price string
  * Handles formats like: "$39.88", "$1,299.99", "39.88", "1299.99"
@@ -570,20 +581,13 @@ export async function getProductDetails(
       tags: [],
     };
 
-  console.log('[RapidAPI] getProductDetails: Verification complete');
-  console.log('[RapidAPI] ========================================');
-  return normalized;
-}
-
-interface RapidApiBestsellerResponse {
-  status: string;
-  data?: {
-    products: RapidApiProduct[];
-  };
-  error?: {
-    message: string;
-    code: number;
-  };
+    console.log('[RapidAPI] getProductDetails: Verification complete');
+    console.log('[RapidAPI] ========================================');
+    return normalized;
+  } catch (error) {
+    console.error('[RapidAPI] Error fetching product details:', error);
+    return null;
+  }
 }
 
 /**
@@ -779,8 +783,4 @@ export async function getBestsellersForRecipient(
 
   console.log(`[RapidAPI] Total bestsellers for recipient: ${allProducts.length} products`);
   return allProducts.slice(0, limit);
-} catch (error) {
-    console.error('Error fetching product details:', error);
-    return null;
-  }
 }
