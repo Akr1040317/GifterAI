@@ -4,8 +4,6 @@ import { NormalizedProduct, RecommendationsByRecipient, LanedRecommendations } f
 import { 
   ALL_GIFTS, 
   CuratedGift, 
-  getRecommendationsForRecipient,
-  filterGifts,
   RecipientType 
 } from '@/lib/data/giftDatabase';
 
