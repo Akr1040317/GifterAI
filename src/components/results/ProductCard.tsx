@@ -1,13 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { NormalizedProduct } from '@/lib/types/product';
 import { useOnboardingStore } from '@/lib/store/onboardingStore';
+import { useAuthStore } from '@/lib/firebase/auth';
 import { Button } from '@/components/ui/Button';
+import { trackProductView, trackProductClick, trackProductFeedback, trackCartAction } from '@/lib/analytics/tracking';
 
 interface ProductCardProps {
   product: NormalizedProduct;
   recipientId: string;
+  recommendationId?: string;
+  lane: 'safe' | 'personalized' | 'unique';
+  position: number; // Position in lane (0-indexed)
   onAddToCart?: () => void;
 }
 
@@ -33,13 +38,50 @@ const getAmazonImageUrl = (asin: string, size: number = 500) => {
 // Generic fallback image
 const FALLBACK_IMAGE = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400"%3E%3Crect fill="%231a1a2e" width="400" height="400"/%3E%3Ctext fill="%234a4a5a" font-family="Arial" font-size="48" text-anchor="middle" x="200" y="200"%3E🎁%3C/text%3E%3Ctext fill="%234a4a5a" font-family="Arial" font-size="16" text-anchor="middle" x="200" y="240"%3EImage unavailable%3C/text%3E%3C/svg%3E';
 
-export function ProductCard({ product, recipientId, onAddToCart }: ProductCardProps) {
+export function ProductCard({ product, recipientId, recommendationId, lane, position, onAddToCart }: ProductCardProps) {
   const { addToCart, setFeedback, feedback, isPrimeMember } = useOnboardingStore();
+  const { user } = useAuthStore();
   const productFeedback = feedback[`${product.id}-${recipientId}`];
   const [imageError, setImageError] = useState(false);
   const [usingWidgetFallback, setUsingWidgetFallback] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [verificationError, setVerificationError] = useState<string | null>(null);
+  const hasTrackedView = useRef(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  // Track product view when it comes into viewport
+  useEffect(() => {
+    if (!user || !recommendationId || hasTrackedView.current) return;
+    
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && !hasTrackedView.current) {
+          hasTrackedView.current = true;
+          trackProductView(user.uid, {
+            recommendationId,
+            recipientId,
+            productId: product.id,
+            asin: product.retailerProductId,
+            productTitle: product.title,
+            lane,
+            position,
+            viewedAt: new Date(),
+          }).catch(console.error);
+        }
+      },
+      { threshold: 0.5 }
+    );
+    
+    if (cardRef.current) {
+      observer.observe(cardRef.current);
+    }
+    
+    return () => {
+      if (cardRef.current) {
+        observer.unobserve(cardRef.current);
+      }
+    };
+  }, [user, recommendationId, recipientId, product.id, product.retailerProductId, product.title, lane, position]);
 
   // Get the best image URL for the product
   const getImageUrl = () => {
@@ -111,6 +153,37 @@ export function ProductCard({ product, recipientId, onAddToCart }: ProductCardPr
 
         // Use verified product data
         addToCart(recipientId, verifiedProduct.id);
+        
+        // Track cart action
+        if (user && recommendationId) {
+          trackCartAction(user.uid, {
+            recommendationId,
+            recipientId,
+            productId: product.id,
+            asin: product.retailerProductId,
+            productTitle: product.title,
+            lane,
+            action: 'add',
+            quantity: 1,
+            actionAt: new Date(),
+          }).catch(console.error);
+        }
+        
+        // Track click
+        if (user && recommendationId) {
+          trackProductClick(user.uid, {
+            recommendationId,
+            recipientId,
+            productId: product.id,
+            asin: product.retailerProductId,
+            productTitle: product.title,
+            lane,
+            position,
+            clickType: 'add_to_cart',
+            clickedAt: new Date(),
+          }).catch(console.error);
+        }
+        
         onAddToCart?.();
       } catch (error) {
         console.error('Verification error:', error);
@@ -123,6 +196,34 @@ export function ProductCard({ product, recipientId, onAddToCart }: ProductCardPr
     } else {
       // For non-Amazon products, add directly
       addToCart(recipientId, product.id);
+      
+      // Track cart action
+      if (user && recommendationId) {
+        trackCartAction(user.uid, {
+          recommendationId,
+          recipientId,
+          productId: product.id,
+          asin: product.retailerProductId,
+          productTitle: product.title,
+          lane,
+          action: 'add',
+          quantity: 1,
+          actionAt: new Date(),
+        }).catch(console.error);
+        
+        trackProductClick(user.uid, {
+          recommendationId,
+          recipientId,
+          productId: product.id,
+          asin: product.retailerProductId,
+          productTitle: product.title,
+          lane,
+          position,
+          clickType: 'add_to_cart',
+          clickedAt: new Date(),
+        }).catch(console.error);
+      }
+      
       onAddToCart?.();
     }
   };
@@ -130,6 +231,22 @@ export function ProductCard({ product, recipientId, onAddToCart }: ProductCardPr
   const handleAddAnyway = () => {
     setVerificationError(null);
     addToCart(recipientId, product.id);
+    
+    // Track cart action
+    if (user && recommendationId) {
+      trackCartAction(user.uid, {
+        recommendationId,
+        recipientId,
+        productId: product.id,
+        asin: product.retailerProductId,
+        productTitle: product.title,
+        lane,
+        action: 'add',
+        quantity: 1,
+        actionAt: new Date(),
+      }).catch(console.error);
+    }
+    
     onAddToCart?.();
   };
 
@@ -143,6 +260,52 @@ export function ProductCard({ product, recipientId, onAddToCart }: ProductCardPr
       // We'll just use setFeedback to toggle
     }
     setFeedback(feedbackKey, thumb);
+    
+    // Track feedback
+    if (user && recommendationId) {
+      trackProductFeedback(user.uid, {
+        recommendationId,
+        recipientId,
+        productId: product.id,
+        asin: product.retailerProductId,
+        productTitle: product.title,
+        lane,
+        feedback: thumb,
+        feedbackAt: new Date(),
+      }).catch(console.error);
+    }
+  };
+  
+  const handleCardClick = () => {
+    if (user && recommendationId) {
+      trackProductClick(user.uid, {
+        recommendationId,
+        recipientId,
+        productId: product.id,
+        asin: product.retailerProductId,
+        productTitle: product.title,
+        lane,
+        position,
+        clickType: 'card',
+        clickedAt: new Date(),
+      }).catch(console.error);
+    }
+  };
+  
+  const handleAmazonLinkClick = () => {
+    if (user && recommendationId) {
+      trackProductClick(user.uid, {
+        recommendationId,
+        recipientId,
+        productId: product.id,
+        asin: product.retailerProductId,
+        productTitle: product.title,
+        lane,
+        position,
+        clickType: 'amazon_link',
+        clickedAt: new Date(),
+      }).catch(console.error);
+    }
   };
 
   const formatPrice = (cents: number) => {
@@ -150,7 +313,11 @@ export function ProductCard({ product, recipientId, onAddToCart }: ProductCardPr
   };
 
   return (
-    <div className="bg-[var(--dark-800)] border border-[var(--dark-700)] rounded-xl overflow-hidden transition-all duration-200 hover:border-[var(--dark-600)] hover:shadow-xl group">
+    <div 
+      ref={cardRef}
+      onClick={handleCardClick}
+      className="bg-[var(--dark-800)] border border-[var(--dark-700)] rounded-xl overflow-hidden transition-all duration-200 hover:border-[var(--dark-600)] hover:shadow-xl group cursor-pointer"
+    >
       {/* Product Image */}
       <div className="relative aspect-square bg-[var(--dark-700)] overflow-hidden">
         <img
@@ -279,6 +446,7 @@ export function ProductCard({ product, recipientId, onAddToCart }: ProductCardPr
             href={product.productUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={handleAmazonLinkClick}
             className="px-3 py-2 rounded-xl border border-[var(--dark-600)] text-[var(--dark-300)] hover:border-[var(--dark-500)] hover:text-white transition-colors flex items-center gap-1"
             title={`View on ${product.retailer === 'bestbuy' ? 'BestBuy.com' : product.retailer}`}
           >

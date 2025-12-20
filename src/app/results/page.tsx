@@ -12,7 +12,8 @@ import { SignupBanner } from '@/components/results/SignupBanner';
 import { SignupModal } from '@/components/results/SignupModal';
 import { Button } from '@/components/ui/Button';
 import { LoadingProgress } from '@/components/wizard/LoadingProgress';
-import { NormalizedProduct } from '@/lib/types/product';
+import { NormalizedProduct, LanedRecommendations } from '@/lib/types/product';
+import { trackRecommendationShown, type RecommendationShown, type RecommendationFactors } from '@/lib/analytics/tracking';
 
 export default function ResultsPage() {
   const router = useRouter();
@@ -36,6 +37,7 @@ export default function ResultsPage() {
   const [showResultsGate, setShowResultsGate] = useState(false);
   const [hasSkippedResultsSignup, setHasSkippedResultsSignup] = useState(false);
   const [generationProgress, setGenerationProgress] = useState(0);
+  const [recommendationIds, setRecommendationIds] = useState<Record<string, string>>({});
 
   // Set initial active recipient
   useEffect(() => {
@@ -44,42 +46,43 @@ export default function ResultsPage() {
     }
   }, [recipients, activeRecipientId]);
 
-  // Generate recommendations if not already generated
+  // REQUIRE AUTHENTICATION BEFORE GENERATING RECOMMENDATIONS
   useEffect(() => {
-    if (!recommendations && recipients.length > 0 && !isGenerating) {
+    // Don't generate recommendations if user is not authenticated
+    if (!user) {
+      setIsGenerating(false);
+      return;
+    }
+    
+    // Generate recommendations if not already generated and user is authenticated
+    if (!recommendations && recipients.length > 0 && !isGenerating && user) {
       generateRecommendations();
     }
-  }, [recommendations, recipients, isGenerating]);
+  }, [recommendations, recipients, isGenerating, user]);
 
-  // Check if we should show results gate after recommendations are generated
+  // Show signup modal if user is not authenticated
   useEffect(() => {
-    if (recommendations && !user && !hasSkippedResultsSignup) {
-      // Check localStorage for skip preference
-      if (typeof window !== 'undefined') {
-        const skipped = localStorage.getItem('skipped_results_signup');
-        if (!skipped) {
-          setShowResultsGate(true);
-        }
-      }
-    } else if (user) {
-      // User logged in, don't show gate
-      setShowResultsGate(false);
+    if (!user && recipients.length > 0) {
+      setIsSignupModalOpen(true);
+      setSignupTrigger('view_results');
     }
-  }, [recommendations, user, hasSkippedResultsSignup]);
+  }, [user, recipients.length]);
 
   const generateRecommendations = async () => {
     setIsGenerating(true);
     setGenerationProgress(0);
     
-    // Simulate progress updates
+    // Realistic progress estimation based on typical API call durations
+    // Total estimated time: ~15-25 seconds (varies by API response times)
+    const startTime = Date.now();
+    const estimatedTotalTime = 20000; // 20 seconds average
+    
+    // Progress estimation - more realistic curve based on actual elapsed time
     const progressInterval = setInterval(() => {
-      setGenerationProgress((prev) => {
-        if (prev >= 90) return prev; // Don't go to 100 until done
-        // Accelerate progress (slower at start, faster later)
-        const increment = prev < 40 ? 5 : prev < 70 ? 8 : 10;
-        return Math.min(prev + increment, 90);
-      });
-    }, 800); // Update every 800ms
+      const elapsed = Date.now() - startTime;
+      const progress = Math.min(Math.floor((elapsed / estimatedTotalTime) * 90), 90); // Cap at 90% until done
+      setGenerationProgress(progress);
+    }, 200); // Update every 200ms for smoother progress
     
     try {
       const response = await fetch('/api/recommendations/generate', {
@@ -95,6 +98,76 @@ export default function ResultsPage() {
       if (response.ok) {
         const data = await response.json();
         setRecommendations(data.recommendations);
+        
+        // Track recommendation shown with all factors
+        if (user && data.recommendations) {
+          try {
+            const newRecommendationIds: Record<string, string> = {};
+            
+            for (const [recipientId, rec] of Object.entries(data.recommendations)) {
+              const recipient = recipients.find(r => r.id === recipientId);
+              if (!recipient) continue;
+              
+              const recData = rec as LanedRecommendations;
+              const trackingData = data.tracking?.[recipientId];
+              
+              const factors: RecommendationFactors = {
+                recipient: {
+                  id: recipient.id,
+                  name: recipient.name,
+                  relationship: recipient.relationship,
+                  ageRange: recipient.ageRange,
+                  interests: recipient.interests,
+                  vibeTags: recipient.vibeTags,
+                  budgetCents: recipient.budgetCents,
+                  needByDate: recipient.needByDate,
+                  sliders: recipient.sliders,
+                },
+                occasion: occasion || 'just_because',
+                isPrimeMember: isPrimeMember ?? undefined,
+                searchQueries: trackingData?.searchQueries || [],
+                sources: trackingData?.sources || { bestsellers: 0, searchResults: 0, cached: 0 },
+                scoring: {
+                  chatGptScores: trackingData?.scoring?.chatGptScores || {},
+                  hybridScores: trackingData?.scoring?.hybridScores || {},
+                  laneAssignments: trackingData?.scoring?.laneAssignments || {},
+                },
+              };
+              
+              const recommendationShown: RecommendationShown = {
+                recommendationId: recData.recipientId,
+                recipientId: recipient.id,
+                factors,
+                products: recData.items.map((item) => {
+                  const lane = recData.lanes.safe.includes(item.id) ? 'safe' :
+                              recData.lanes.personalized.includes(item.id) ? 'personalized' : 'unique';
+                  return {
+                    id: item.id,
+                    asin: item.retailerProductId,
+                    title: item.title,
+                    price: item.price.amountCents,
+                    rating: item.rating,
+                    reviewCount: item.reviewCount,
+                    lane,
+                    whyThisFits: item.whyThisFits || '',
+                    finalScore: trackingData?.scoring?.hybridScores?.[item.id],
+                    isBestseller: trackingData?.bestsellerAsins?.includes(item.retailerProductId) || false,
+                    source: trackingData?.sources?.productSources?.[item.id] || 'search',
+                  };
+                }),
+                generatedAt: new Date(),
+              };
+              
+              const recId = await trackRecommendationShown(user.uid, recommendationShown);
+              newRecommendationIds[recipientId] = recId;
+            }
+            
+            setRecommendationIds(newRecommendationIds);
+          } catch (error) {
+            console.error('Error tracking recommendation:', error);
+            // Don't fail the request if tracking fails
+          }
+        }
         
         // Complete progress
         setGenerationProgress(100);
@@ -188,6 +261,26 @@ export default function ResultsPage() {
         <Link href="/onboarding/1">
           <Button>Start Over</Button>
         </Link>
+      </div>
+    );
+  }
+
+  // REQUIRE AUTHENTICATION - Show signup modal if not authenticated
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-hero flex flex-col items-center justify-center p-8">
+        <SignupModal
+          isOpen={isSignupModalOpen}
+          onClose={() => {
+            // Don't allow closing - require signup
+            router.push('/');
+          }}
+          onSuccess={() => {
+            setIsSignupModalOpen(false);
+            // User signed up, recommendations will generate automatically
+          }}
+          trigger={signupTrigger}
+        />
       </div>
     );
   }
@@ -366,6 +459,7 @@ export default function ResultsPage() {
               }
               products={safeProducts}
               recipientId={activeRecipientId}
+              recommendationId={recommendationIds[activeRecipientId]}
               color="safe"
               onAddToCart={handleAddToCart}
             />
@@ -380,6 +474,7 @@ export default function ResultsPage() {
               }
               products={personalizedProducts}
               recipientId={activeRecipientId}
+              recommendationId={recommendationIds[activeRecipientId]}
               color="personalized"
               onAddToCart={handleAddToCart}
             />
@@ -394,6 +489,7 @@ export default function ResultsPage() {
               }
               products={uniqueProducts}
               recipientId={activeRecipientId}
+              recommendationId={recommendationIds[activeRecipientId]}
               color="unique"
               onAddToCart={handleAddToCart}
             />

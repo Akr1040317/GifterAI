@@ -484,15 +484,17 @@ function Step8Generate() {
     setIsGenerating(true);
     setProgress(0);
     
-    // Simulate progress updates
+    // Realistic progress estimation based on typical API call durations
+    // Total estimated time: ~15-25 seconds (varies by API response times)
+    const startTime = Date.now();
+    const estimatedTotalTime = 20000; // 20 seconds average
+    
+    // Progress estimation - more realistic curve based on actual time
     const progressInterval = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 90) return prev; // Don't go to 100 until done
-        // Accelerate progress (slower at start, faster later)
-        const increment = prev < 40 ? 5 : prev < 70 ? 8 : 10;
-        return Math.min(prev + increment, 90);
-      });
-    }, 800); // Update every 800ms
+      const elapsed = Date.now() - startTime;
+      const progress = Math.min(Math.floor((elapsed / estimatedTotalTime) * 90), 90); // Cap at 90% until done
+      setProgress(progress);
+    }, 200); // Update every 200ms for smoother progress
     
     try {
       // Call the recommendations API
@@ -513,7 +515,7 @@ function Step8Generate() {
       const data = await response.json();
       setRecommendations(data.recommendations);
       
-      // Complete progress
+      // Complete progress - actual completion
       setProgress(100);
       clearInterval(progressInterval);
       

@@ -54,15 +54,24 @@ export async function POST(request: NextRequest) {
 
     // Generate recommendations for each recipient
     const recommendations: RecommendationsByRecipient = {};
+    const trackingData: Record<string, {
+      searchQueries: Array<{ query: string; category?: string; reasoning: string }>;
+      sources: { bestsellers: number; searchResults: number; cached: number; productSources: Record<string, 'bestseller' | 'search' | 'cached'> };
+      scoring: { chatGptScores: Record<string, number>; hybridScores: Record<string, number>; laneAssignments: Record<string, 'safe' | 'personalized' | 'unique'> };
+      bestsellerAsins: string[];
+    }> = {};
 
     for (const recipient of recipients) {
       console.log(`[API] Generating recommendations for recipient: ${recipient.name}`);
-      const recipientRecs = await generateForRecipient(
+      const { recommendations: recipientRecs, tracking } = await generateForRecipient(
         recipient, 
         occasion || 'just_because',
         isPrimeMember
       );
       recommendations[recipient.id] = recipientRecs;
+      if (tracking) {
+        trackingData[recipient.id] = tracking;
+      }
       console.log(`[API] Generated ${recipientRecs.items.length} products for ${recipient.name}`);
     }
 
@@ -70,7 +79,10 @@ export async function POST(request: NextRequest) {
     console.log('[API] Recommendations generated successfully');
     console.log('[API] ========================================');
     
-    return NextResponse.json({ recommendations });
+    return NextResponse.json({ 
+      recommendations,
+      tracking: trackingData,
+    });
   } catch (error) {
     console.error('[API] ERROR generating recommendations:', error);
     return NextResponse.json(
@@ -84,13 +96,22 @@ async function generateForRecipient(
   recipient: Recipient,
   occasion: Occasion,
   userIsPrime?: boolean
-): Promise<LanedRecommendations> {
+): Promise<{
+  recommendations: LanedRecommendations;
+  tracking?: {
+    searchQueries: Array<{ query: string; category?: string; reasoning: string }>;
+    sources: { bestsellers: number; searchResults: number; cached: number; productSources: Record<string, 'bestseller' | 'search' | 'cached'> };
+    scoring: { chatGptScores: Record<string, number>; hybridScores: Record<string, number>; laneAssignments: Record<string, 'safe' | 'personalized' | 'unique'> };
+    bestsellerAsins: string[];
+  };
+}> {
   console.log(`[API] generateForRecipient: ${recipient.name} (Prime: ${userIsPrime})`);
   
   // Try API-based approach first, fallback to static database
   if (FEATURES.rapidApiEnabled) {
     try {
-      return await generateWithAPI(recipient, occasion, userIsPrime);
+      const result = await generateWithAPI(recipient, occasion, userIsPrime);
+      return { recommendations: result.recommendations, tracking: result.tracking };
     } catch (error) {
       console.error('[API] API-based generation failed, falling back to static database:', error);
       // Fall through to static database fallback
@@ -99,7 +120,8 @@ async function generateForRecipient(
   
   // Fallback to static database
   console.log('[API] Using static database fallback');
-  return generateWithStaticDatabase(recipient, occasion);
+  const staticRecs = await generateWithStaticDatabase(recipient, occasion);
+  return { recommendations: staticRecs };
 }
 
 /**
@@ -117,7 +139,15 @@ async function generateWithAPI(
   recipient: Recipient,
   occasion: Occasion,
   userIsPrime?: boolean
-): Promise<LanedRecommendations> {
+): Promise<{
+  recommendations: LanedRecommendations;
+  tracking: {
+    searchQueries: Array<{ query: string; category?: string; reasoning: string }>;
+    sources: { bestsellers: number; searchResults: number; cached: number; productSources: Record<string, 'bestseller' | 'search' | 'cached'> };
+    scoring: { chatGptScores: Record<string, number>; hybridScores: Record<string, number>; laneAssignments: Record<string, 'safe' | 'personalized' | 'unique'> };
+    bestsellerAsins: string[];
+  };
+}> {
   const startTime = Date.now();
   console.log('[API] generateWithAPI: Using RapidAPI + ChatGPT + Bestsellers + Caching');
   
@@ -169,9 +199,9 @@ async function generateWithAPI(
         bestsellers.push(...cached.products);
         cached.products.forEach((p: NormalizedProduct) => bestsellerAsins.add(p.retailerProductId));
       } else {
-        // Fetch from API and cache
+        // Fetch from API and cache - INCREASED LIMIT
         console.log(`[API] Fetching bestsellers from API for category: ${category}`);
-        const categoryBestsellers = await getBestsellersForRecipient(recipient, 20, userIsPrime);
+        const categoryBestsellers = await getBestsellersForRecipient(recipient, 30, userIsPrime);
         bestsellers.push(...categoryBestsellers);
         categoryBestsellers.forEach((p: NormalizedProduct) => bestsellerAsins.add(p.retailerProductId));
         
@@ -194,9 +224,9 @@ async function generateWithAPI(
       }
     }
     
-    // If no cached bestsellers, fetch directly
+    // If no cached bestsellers, fetch directly - INCREASED LIMIT
     if (bestsellers.length === 0) {
-      bestsellers = await getBestsellersForRecipient(recipient, 30, userIsPrime);
+      bestsellers = await getBestsellersForRecipient(recipient, 50, userIsPrime);
       bestsellers.forEach(p => bestsellerAsins.add(p.retailerProductId));
       
       bestsellerLogs.push({
@@ -235,14 +265,14 @@ async function generateWithAPI(
   
   // Step 2b: Search for personalized products using RapidAPI with smart queries
   console.log('[API] Step 2b: Calling RapidAPI search with smart queries...');
-  const searchProducts_results: NormalizedProduct[] = [];
+  let searchProducts_results: NormalizedProduct[] = [];
   const searchQueryLogs: RecommendationLog['rapidapi']['searchQueries'] = [];
   
-  // Use first smart query (most relevant)
+  // Use first smart query (most relevant) - INCREASED LIMIT
   if (searchQueries.length > 0) {
     const primaryQuery = searchQueries[0];
     console.log(`[API] Using primary query: "${primaryQuery.query}" (${primaryQuery.reasoning})`);
-    const primaryResults = await searchProducts(recipient, occasion, 30, userIsPrime, primaryQuery.query);
+    const primaryResults = await searchProducts(recipient, occasion, 50, userIsPrime, primaryQuery.query);
     searchProducts_results.push(...primaryResults);
     
     searchQueryLogs.push({
@@ -260,12 +290,12 @@ async function generateWithAPI(
     });
   }
   
-  // Use additional queries if we need more products
-  if (searchProducts_results.length < 30 && searchQueries.length > 1) {
-    for (const query of searchQueries.slice(1, 3)) {
+  // Use additional queries if we need more products - INCREASED LIMITS
+  if (searchProducts_results.length < 60 && searchQueries.length > 1) {
+    // Run additional queries in parallel for speed
+    const additionalQueries = searchQueries.slice(1, 4).map(async (query) => {
       try {
-        const results = await searchProducts(recipient, occasion, 15, userIsPrime, query.query);
-        searchProducts_results.push(...results);
+        const results = await searchProducts(recipient, occasion, 30, userIsPrime, query.query);
         
         searchQueryLogs.push({
           query: query.query,
@@ -281,10 +311,21 @@ async function generateWithAPI(
           timestamp: new Date(),
         });
         
-        if (searchProducts_results.length >= 50) break;
+        return results;
       } catch (error) {
         console.warn(`[API] Error with query "${query.query}":`, error);
+        return [];
       }
+    });
+    
+    const additionalResults = await Promise.all(additionalQueries);
+    additionalResults.forEach(results => {
+      searchProducts_results.push(...results);
+    });
+    
+    // Limit total to reasonable amount
+    if (searchProducts_results.length > 100) {
+      searchProducts_results = searchProducts_results.slice(0, 100);
     }
   }
   
@@ -383,9 +424,9 @@ async function generateWithAPI(
   
   console.log(`[API] Step 6 Complete: Hybrid scored ${hybridScored.length} products`);
   
-  // Cache products for future use
+  // Cache products for future use - INCREASED CACHE SIZE
   try {
-    await batchCacheProducts(allProducts.slice(0, 30), 'mixed');
+    await batchCacheProducts(allProducts.slice(0, 50), 'mixed');
   } catch (error) {
     console.warn('[API] Error caching products:', error);
   }
@@ -402,46 +443,49 @@ async function generateWithAPI(
     laneMap.set(product.retailerProductId, lane);
   });
   
-  // Sort by hybrid score and assign to lanes
-  for (const { product, finalScore } of hybridScored.slice(0, 24)) {
+  // Sort by hybrid score and assign to lanes - INCREASED TO 15 PRODUCTS PER LANE (45 total)
+  const PRODUCTS_PER_LANE = 15;
+  const TOTAL_PRODUCTS_TO_CONSIDER = PRODUCTS_PER_LANE * 3; // 45 products
+  
+  for (const { product, finalScore } of hybridScored.slice(0, TOTAL_PRODUCTS_TO_CONSIDER)) {
     const lane = laneMap.get(product.retailerProductId) || 'safe';
     
-    if (lane === 'safe' && safeProducts.length < 6) {
+    if (lane === 'safe' && safeProducts.length < PRODUCTS_PER_LANE) {
       safeProducts.push(product);
-    } else if (lane === 'personalized' && personalizedProducts.length < 6) {
+    } else if (lane === 'personalized' && personalizedProducts.length < PRODUCTS_PER_LANE) {
       personalizedProducts.push(product);
-    } else if (lane === 'unique' && uniqueProducts.length < 6) {
+    } else if (lane === 'unique' && uniqueProducts.length < PRODUCTS_PER_LANE) {
       uniqueProducts.push(product);
     }
     
-    if (safeProducts.length >= 6 && personalizedProducts.length >= 6 && uniqueProducts.length >= 6) {
+    if (safeProducts.length >= PRODUCTS_PER_LANE && personalizedProducts.length >= PRODUCTS_PER_LANE && uniqueProducts.length >= PRODUCTS_PER_LANE) {
       break;
     }
   }
   
   // Fill remaining slots if needed (prioritize by hybrid score)
   const allAssigned = [...safeProducts, ...personalizedProducts, ...uniqueProducts];
-  if (allAssigned.length < 18) {
+  if (allAssigned.length < PRODUCTS_PER_LANE * 3) {
     for (const { product, finalScore } of hybridScored) {
       if (allAssigned.find(p => p.id === product.id)) continue;
       
       const lane = laneMap.get(product.retailerProductId) || 'safe';
       
-      if (safeProducts.length < 6 && lane === 'safe') {
+      if (safeProducts.length < PRODUCTS_PER_LANE && lane === 'safe') {
         safeProducts.push(product);
-      } else if (personalizedProducts.length < 6 && lane === 'personalized') {
+      } else if (personalizedProducts.length < PRODUCTS_PER_LANE && lane === 'personalized') {
         personalizedProducts.push(product);
-      } else if (uniqueProducts.length < 6 && lane === 'unique') {
+      } else if (uniqueProducts.length < PRODUCTS_PER_LANE && lane === 'unique') {
         uniqueProducts.push(product);
-      } else if (safeProducts.length < 6) {
+      } else if (safeProducts.length < PRODUCTS_PER_LANE) {
         safeProducts.push(product);
-      } else if (personalizedProducts.length < 6) {
+      } else if (personalizedProducts.length < PRODUCTS_PER_LANE) {
         personalizedProducts.push(product);
-      } else if (uniqueProducts.length < 6) {
+      } else if (uniqueProducts.length < PRODUCTS_PER_LANE) {
         uniqueProducts.push(product);
       }
       
-      if (safeProducts.length >= 6 && personalizedProducts.length >= 6 && uniqueProducts.length >= 6) {
+      if (safeProducts.length >= PRODUCTS_PER_LANE && personalizedProducts.length >= PRODUCTS_PER_LANE && uniqueProducts.length >= PRODUCTS_PER_LANE) {
         break;
       }
     }
@@ -505,14 +549,47 @@ async function generateWithAPI(
   
   console.log('[API] generateWithAPI: COMPLETE');
   
+  // Build product sources map
+  const productSources: Record<string, 'bestseller' | 'search' | 'cached'> = {};
+  finalProducts.forEach(p => {
+    if (bestsellerAsins.has(p.retailerProductId)) {
+      productSources[p.id] = 'bestseller';
+    } else if (relevantSearchProducts.find(sp => sp.retailerProductId === p.retailerProductId)) {
+      productSources[p.id] = 'search';
+    } else {
+      productSources[p.id] = 'cached';
+    }
+  });
+  
   return {
-    recipientId: recipient.id,
-    generatedAt: new Date().toISOString(),
-    items: finalProducts,
-    lanes: {
-      safe: safeProducts.map(p => p.id),
-      personalized: personalizedProducts.map(p => p.id),
-      unique: uniqueProducts.map(p => p.id),
+    recommendations: {
+      recipientId: recipient.id,
+      generatedAt: new Date().toISOString(),
+      items: finalProducts,
+      lanes: {
+        safe: safeProducts.map(p => p.id),
+        personalized: personalizedProducts.map(p => p.id),
+        unique: uniqueProducts.map(p => p.id),
+      },
+    },
+    tracking: {
+      searchQueries: searchQueries.map(q => ({
+        query: q.query,
+        category: q.category,
+        reasoning: q.reasoning,
+      })),
+      sources: {
+        bestsellers: bestsellers.length,
+        searchResults: searchProducts_results.length,
+        cached: cachedPopularities.size,
+        productSources,
+      },
+      scoring: {
+        chatGptScores: Object.fromEntries(personalizationScores),
+        hybridScores: Object.fromEntries(hybridScored.map(({ product, finalScore }) => [product.id, finalScore])),
+        laneAssignments: Object.fromEntries(laneMap),
+      },
+      bestsellerAsins: Array.from(bestsellerAsins),
     },
   };
 }

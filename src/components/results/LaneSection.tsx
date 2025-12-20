@@ -10,6 +10,7 @@ interface LaneSectionProps {
   icon: ReactNode;
   products: NormalizedProduct[];
   recipientId: string;
+  recommendationId?: string;
   color: 'safe' | 'personalized' | 'unique';
   onAddToCart: () => void;
 }
@@ -38,6 +39,7 @@ export function LaneSection({
   icon,
   products,
   recipientId,
+  recommendationId,
   color,
   onAddToCart,
 }: LaneSectionProps) {
@@ -66,11 +68,14 @@ export function LaneSection({
 
       {/* Products Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-        {products.map((product) => (
+        {products.map((product, index) => (
           <ProductCard
             key={product.id}
             product={product}
             recipientId={recipientId}
+            recommendationId={recommendationId}
+            lane={color}
+            position={index}
             onAddToCart={onAddToCart}
           />
         ))}
