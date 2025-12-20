@@ -1,9 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Recipient, Occasion } from '@/lib/types/onboarding';
 import { NormalizedProduct, RecommendationsByRecipient, LanedRecommendations } from '@/lib/types/product';
-import { searchProducts } from '@/lib/api/rapidapi';
+import { 
+  searchProducts, 
+  getBestsellersForRecipient, 
+  getBestsellerCategoriesForRecipient 
+} from '@/lib/api/rapidapi';
 import { filterAndScoreProducts } from '@/lib/api/chatgpt';
 import { FEATURES } from '@/lib/config/api';
+import { 
+  getCachedBestsellers, 
+  cacheBestsellers, 
+  getCachedProduct,
+  batchCacheProducts 
+} from '@/lib/firebase/products';
+import { scoreProducts } from '@/lib/api/recommendations/scoring';
 import { 
   ALL_GIFTS, 
   CuratedGift, 
@@ -90,42 +101,151 @@ async function generateForRecipient(
 }
 
 /**
- * Generate recommendations using RapidAPI + ChatGPT
+ * Generate recommendations using RapidAPI + ChatGPT + Bestsellers + Caching
  * 
  * FLOW:
- * 1. RapidAPI Search → Gets 50 products from Amazon
- * 2. ChatGPT Filtering → Scores and filters to top 18 products
- * 3. Lane Assignment → Organizes into safe/personalized/unique
+ * 1. Fetch bestsellers (from cache or API) → Proven popular products
+ * 2. RapidAPI Search → Gets personalized products from Amazon
+ * 3. Combine and deduplicate → Merge bestsellers + search results
+ * 4. ChatGPT Filtering → Scores products considering popularity
+ * 5. Hybrid Scoring → Combines ChatGPT score with popularity metrics
+ * 6. Lane Assignment → Organizes into safe/personalized/unique
  */
 async function generateWithAPI(
   recipient: Recipient,
   occasion: Occasion,
   userIsPrime?: boolean
 ): Promise<LanedRecommendations> {
-  console.log('[API] generateWithAPI: Using RapidAPI + ChatGPT');
+  console.log('[API] generateWithAPI: Using RapidAPI + ChatGPT + Bestsellers + Caching');
   
-  // Step 1: Search for products using RapidAPI
-  console.log('[API] Step 1: Calling RapidAPI search...');
-  const products = await searchProducts(recipient, occasion, 50, userIsPrime);
-  console.log(`[API] Step 1 Complete: Got ${products.length} products from RapidAPI`);
+  // Step 1: Fetch bestsellers (check cache first, then API)
+  console.log('[API] Step 1: Fetching bestsellers...');
+  let bestsellers: NormalizedProduct[] = [];
+  const bestsellerAsins = new Set<string>();
   
-  if (products.length === 0) {
-    console.error('[API] ERROR: No products found from RapidAPI');
+  try {
+    // Try to get from cache first
+    const categories = ['toys-and-games', 'automotive', 'sporting-goods', 'lawn-garden', 'fashion', 'books'];
+    const relevantCategories = getBestsellerCategoriesForRecipient(recipient);
+    
+    for (const category of relevantCategories) {
+      const cached = await getCachedBestsellers(category);
+      if (cached && cached.expiresAt && cached.expiresAt.toMillis() > Date.now()) {
+        console.log(`[API] Using cached bestsellers for category: ${category}`);
+        bestsellers.push(...cached.products);
+        cached.products.forEach((p: NormalizedProduct) => bestsellerAsins.add(p.retailerProductId));
+      } else {
+        // Fetch from API and cache
+        console.log(`[API] Fetching bestsellers from API for category: ${category}`);
+        const categoryBestsellers = await getBestsellersForRecipient(recipient, 20, userIsPrime);
+        bestsellers.push(...categoryBestsellers);
+        categoryBestsellers.forEach((p: NormalizedProduct) => bestsellerAsins.add(p.retailerProductId));
+        
+        // Cache the results
+        await cacheBestsellers(category, categoryBestsellers);
+      }
+    }
+    
+    // If no cached bestsellers, fetch directly
+    if (bestsellers.length === 0) {
+      bestsellers = await getBestsellersForRecipient(recipient, 30, userIsPrime);
+      bestsellers.forEach(p => bestsellerAsins.add(p.retailerProductId));
+    }
+    
+    console.log(`[API] Step 1 Complete: Got ${bestsellers.length} bestsellers`);
+  } catch (error) {
+    console.warn('[API] Error fetching bestsellers, continuing without them:', error);
+  }
+  
+  // Step 2: Search for personalized products using RapidAPI
+  console.log('[API] Step 2: Calling RapidAPI search...');
+  const searchProducts_result = await searchProducts(recipient, occasion, 50, userIsPrime);
+  console.log(`[API] Step 2 Complete: Got ${searchProducts_result.length} products from RapidAPI`);
+  
+  if (searchProducts_result.length === 0 && bestsellers.length === 0) {
+    console.error('[API] ERROR: No products found from RapidAPI or bestsellers');
     throw new Error('No products found from API');
   }
   
-  // Step 2: Filter and score using ChatGPT (or fallback scoring)
-  console.log('[API] Step 2: Calling ChatGPT for filtering/scoring...');
-  const scoredProducts = await filterAndScoreProducts(products, recipient, occasion);
-  console.log(`[API] Step 2 Complete: ChatGPT scored ${scoredProducts.length} products`);
+  // Step 3: Combine bestsellers + search results (deduplicate by ASIN)
+  console.log('[API] Step 3: Combining bestsellers + search results...');
+  const allProductsMap = new Map<string, NormalizedProduct>();
   
-  // Step 3: Organize into lanes
-  console.log('[API] Step 3: Organizing products into lanes...');
+  // Add bestsellers first (they get priority)
+  bestsellers.forEach(p => {
+    allProductsMap.set(p.retailerProductId, p);
+  });
+  
+  // Add search results (don't overwrite bestsellers)
+  searchProducts_result.forEach(p => {
+    if (!allProductsMap.has(p.retailerProductId)) {
+      allProductsMap.set(p.retailerProductId, p);
+    }
+  });
+  
+  const allProducts = Array.from(allProductsMap.values());
+  console.log(`[API] Step 3 Complete: Combined to ${allProducts.length} unique products (${bestsellers.length} bestsellers, ${searchProducts_result.length} search)`);
+  
+  // Step 4: Get cached popularity data
+  console.log('[API] Step 4: Fetching cached popularity data...');
+  const cachedPopularities = new Map<string, any>();
+  for (const product of allProducts) {
+    try {
+      const cached = await getCachedProduct(product.retailerProductId);
+      if (cached) {
+        cachedPopularities.set(product.retailerProductId, cached);
+      }
+    } catch (error) {
+      // Continue if cache fetch fails
+    }
+  }
+  console.log(`[API] Step 4 Complete: Found ${cachedPopularities.size} cached products`);
+  
+  // Step 5: Filter and score using ChatGPT (with bestseller info)
+  console.log('[API] Step 5: Calling ChatGPT for filtering/scoring...');
+  const chatGptScored = await filterAndScoreProducts(allProducts, recipient, occasion, bestsellerAsins);
+  console.log(`[API] Step 5 Complete: ChatGPT scored ${chatGptScored.length} products`);
+  
+  // Step 6: Apply hybrid scoring (combines ChatGPT score with popularity)
+  console.log('[API] Step 6: Applying hybrid scoring...');
+  const personalizationScores = new Map<string, number>();
+  chatGptScored.forEach(({ product, score }) => {
+    personalizationScores.set(product.retailerProductId, score);
+  });
+  
+  const hybridScored = scoreProducts(
+    allProducts,
+    personalizationScores,
+    bestsellerAsins,
+    cachedPopularities,
+    recipient.budgetCents
+  );
+  
+  console.log(`[API] Step 6 Complete: Hybrid scored ${hybridScored.length} products`);
+  
+  // Cache products for future use
+  try {
+    await batchCacheProducts(allProducts.slice(0, 30), 'mixed');
+  } catch (error) {
+    console.warn('[API] Error caching products:', error);
+  }
+  
+  // Step 7: Organize into lanes using ChatGPT lane assignments + hybrid scores
+  console.log('[API] Step 7: Organizing products into lanes...');
   const safeProducts: NormalizedProduct[] = [];
   const personalizedProducts: NormalizedProduct[] = [];
   const uniqueProducts: NormalizedProduct[] = [];
   
-  for (const { product, lane } of scoredProducts.slice(0, 18)) {
+  // Create map of ChatGPT lane assignments
+  const laneMap = new Map<string, 'safe' | 'personalized' | 'unique'>();
+  chatGptScored.forEach(({ product, lane }) => {
+    laneMap.set(product.retailerProductId, lane);
+  });
+  
+  // Sort by hybrid score and assign to lanes
+  for (const { product, finalScore } of hybridScored.slice(0, 24)) {
+    const lane = laneMap.get(product.retailerProductId) || 'safe';
+    
     if (lane === 'safe' && safeProducts.length < 6) {
       safeProducts.push(product);
     } else if (lane === 'personalized' && personalizedProducts.length < 6) {
@@ -133,30 +253,48 @@ async function generateWithAPI(
     } else if (lane === 'unique' && uniqueProducts.length < 6) {
       uniqueProducts.push(product);
     }
+    
+    if (safeProducts.length >= 6 && personalizedProducts.length >= 6 && uniqueProducts.length >= 6) {
+      break;
+    }
   }
   
-  // Fill remaining slots if needed
-  const allProducts = [...safeProducts, ...personalizedProducts, ...uniqueProducts];
-  if (allProducts.length < 18) {
-    for (const { product, lane } of scoredProducts.slice(allProducts.length)) {
-      if (safeProducts.length < 6 && !safeProducts.includes(product)) {
+  // Fill remaining slots if needed (prioritize by hybrid score)
+  const allAssigned = [...safeProducts, ...personalizedProducts, ...uniqueProducts];
+  if (allAssigned.length < 18) {
+    for (const { product, finalScore } of hybridScored) {
+      if (allAssigned.find(p => p.id === product.id)) continue;
+      
+      const lane = laneMap.get(product.retailerProductId) || 'safe';
+      
+      if (safeProducts.length < 6 && lane === 'safe') {
         safeProducts.push(product);
-      } else if (personalizedProducts.length < 6 && !personalizedProducts.includes(product)) {
+      } else if (personalizedProducts.length < 6 && lane === 'personalized') {
         personalizedProducts.push(product);
-      } else if (uniqueProducts.length < 6 && !uniqueProducts.includes(product)) {
+      } else if (uniqueProducts.length < 6 && lane === 'unique') {
+        uniqueProducts.push(product);
+      } else if (safeProducts.length < 6) {
+        safeProducts.push(product);
+      } else if (personalizedProducts.length < 6) {
+        personalizedProducts.push(product);
+      } else if (uniqueProducts.length < 6) {
         uniqueProducts.push(product);
       }
-      if (allProducts.length >= 18) break;
+      
+      if (safeProducts.length >= 6 && personalizedProducts.length >= 6 && uniqueProducts.length >= 6) {
+        break;
+      }
     }
   }
   
   const finalProducts = [...safeProducts, ...personalizedProducts, ...uniqueProducts];
   
-  console.log('[API] Step 3 Complete: Lane distribution:', {
+  console.log('[API] Step 7 Complete: Lane distribution:', {
     safe: safeProducts.length,
     personalized: personalizedProducts.length,
     unique: uniqueProducts.length,
     total: finalProducts.length,
+    bestsellersIncluded: finalProducts.filter(p => bestsellerAsins.has(p.retailerProductId)).length,
   });
   
   console.log('[API] generateWithAPI: COMPLETE');
@@ -172,6 +310,7 @@ async function generateWithAPI(
     },
   };
 }
+
 
 /**
  * Fallback: Generate recommendations using static database

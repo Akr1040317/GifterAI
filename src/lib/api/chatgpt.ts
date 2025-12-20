@@ -35,12 +35,14 @@ interface ChatGPTResponse {
 export async function filterAndScoreProducts(
   products: NormalizedProduct[],
   recipient: Recipient,
-  occasion: Occasion
+  occasion: Occasion,
+  bestsellerAsins?: Set<string>
 ): Promise<ScoredProduct[]> {
   console.log('[ChatGPT] ========================================');
   console.log('[ChatGPT] filterAndScoreProducts: STARTING');
   console.log('[ChatGPT] Products to filter:', products.length);
   console.log('[ChatGPT] Recipient:', recipient.name);
+  console.log('[ChatGPT] Bestsellers in set:', bestsellerAsins?.size || 0);
   console.log('[ChatGPT] ========================================');
   
   if (!OPENAI_API_KEY) {
@@ -53,8 +55,8 @@ export async function filterAndScoreProducts(
     }));
   }
 
-  // Build prompt
-  const prompt = buildPrompt(products, recipient, occasion);
+  // Build prompt with bestseller information
+  const prompt = buildPrompt(products, recipient, occasion, bestsellerAsins);
 
   try {
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -119,7 +121,8 @@ export async function filterAndScoreProducts(
 function buildPrompt(
   products: NormalizedProduct[],
   recipient: Recipient,
-  occasion: Occasion
+  occasion: Occasion,
+  bestsellerAsins?: Set<string>
 ): string {
   const productsJson = products.map(p => ({
     asin: p.retailerProductId,
@@ -128,6 +131,8 @@ function buildPrompt(
     rating: p.rating,
     reviewCount: p.reviewCount,
     brand: p.brand,
+    isBestseller: bestsellerAsins?.has(p.retailerProductId) || false,
+    popularityIndicator: getPopularityIndicator(p.reviewCount || 0),
   }));
 
   return `Analyze these ${products.length} products for a gift recommendation:
@@ -145,16 +150,27 @@ RECIPIENT PROFILE:
   * Safe vs Unique: ${recipient.sliders.safeUnique}/100
   * Budget vs Premium: ${recipient.sliders.budgetPremium}/100
 
-PRODUCTS:
+PRODUCTS WITH METRICS:
 ${JSON.stringify(productsJson, null, 2)}
 
+SCORING GUIDELINES:
+1. Personal Fit (40% weight): Match interests, vibes, occasion, relationship
+2. Popularity (30% weight): 
+   - Prioritize products with 10,000+ reviews (+10 points) - indicates proven quality
+   - Prioritize bestsellers (+5 points) - proven popular choice
+   - Higher review counts = more trusted by customers
+3. Quality (20% weight): Rating 4.5+ = high quality
+4. Price Fit (10% weight): Within 60-120% of budget is ideal
+
 TASK:
-1. Score each product 0-100 based on fit (consider: interests, vibes, occasion, price, rating, reviews)
+1. Score each product 0-100 based on the guidelines above
 2. Assign each product to ONE lane:
-   - "safe": High rating (4.5+), high reviews (10k+), broad appeal
-   - "personalized": Strong interest match, good fit for recipient
-   - "unique": Matches vibes, niche appeal, lower review count
+   - "safe": High rating (4.5+), high reviews (10k+), bestseller status, broad appeal
+   - "personalized": Strong interest match, good fit for recipient, may have fewer reviews
+   - "unique": Matches vibes, niche appeal, distinctive option
 3. Generate a 1-sentence "whyThisFits" explanation (max 100 chars)
+   - If bestseller or high reviews, mention popularity: "Popular choice with 15k+ reviews"
+   - If matches interests, mention that: "Perfect for their interest in [interest]"
 
 Return JSON in this format:
 {
@@ -163,12 +179,23 @@ Return JSON in this format:
       "asin": "B0XXX",
       "score": 85,
       "lane": "safe",
-      "whyThisFits": "Highly rated product that matches their interests."
+      "whyThisFits": "Highly rated bestseller with 15k+ reviews that matches their interests."
     }
   ]
 }
 
 Rank products by score (highest first). Return top 18 products.`;
+}
+
+/**
+ * Get popularity indicator text for prompt
+ */
+function getPopularityIndicator(reviewCount: number): string {
+  if (reviewCount >= 10000) return 'Very Popular (10k+ reviews)';
+  if (reviewCount >= 5000) return 'Popular (5k+ reviews)';
+  if (reviewCount >= 1000) return 'Well-reviewed (1k+ reviews)';
+  if (reviewCount >= 100) return 'Some reviews';
+  return 'Few reviews';
 }
 
 /**
