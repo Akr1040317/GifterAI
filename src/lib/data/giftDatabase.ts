@@ -88,6 +88,7 @@ const toysAndGames: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['puzzles', 'stem'],
     vibes: ['creative', 'tech_savvy'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B0DQNQ1ZVZ',
@@ -107,6 +108,7 @@ const toysAndGames: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['sensory', 'fidget'],
     vibes: ['practical'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B07W5QM4DP',
@@ -126,6 +128,7 @@ const toysAndGames: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['puzzles', 'stem', 'fidget'],
     vibes: ['creative', 'tech_savvy'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B00000IZKX',
@@ -145,6 +148,7 @@ const toysAndGames: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['classic toys'],
     vibes: ['classic', 'traditional'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B0CFBBBSHY',
@@ -164,6 +168,7 @@ const toysAndGames: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['plush', 'humor'],
     vibes: ['cozy'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B077Z1R28P',
@@ -183,6 +188,7 @@ const toysAndGames: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['board games', 'family games'],
     vibes: ['adventurous'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B07B6ZN7P8',
@@ -202,6 +208,7 @@ const toysAndGames: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['learning', 'educational'],
     vibes: ['practical'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B00JM5GW10',
@@ -221,6 +228,7 @@ const toysAndGames: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['arts and crafts', 'creative play'],
     vibes: ['creative'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B003I64OT6',
@@ -240,6 +248,7 @@ const toysAndGames: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['dice games', 'party games'],
     vibes: ['adventurous'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B093HBBMPT',
@@ -259,6 +268,7 @@ const toysAndGames: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['party games', 'family games'],
     vibes: ['adventurous'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B0CTWHSSM8',
@@ -278,6 +288,7 @@ const toysAndGames: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['rc cars', 'vehicles'],
     vibes: ['tech_savvy', 'adventurous'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B0CHS2VNHC',
@@ -297,6 +308,7 @@ const toysAndGames: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['music', 'karaoke'],
     vibes: ['trendy'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B00NQQTZCO',
@@ -316,6 +328,7 @@ const toysAndGames: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['card games', 'monopoly'],
     vibes: ['adventurous'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B09LMBLYF1',
@@ -335,6 +348,7 @@ const toysAndGames: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['fidget', 'sensory'],
     vibes: ['practical'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B087CBJ465',
@@ -354,6 +368,7 @@ const toysAndGames: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['family games', 'conversation'],
     vibes: ['cozy'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B000FGECAI',
@@ -373,6 +388,7 @@ const toysAndGames: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['puzzles', 'brain teasers'],
     vibes: ['creative'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B00000DMF5',
@@ -392,6 +408,7 @@ const toysAndGames: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['board games', 'classic games'],
     vibes: ['classic', 'traditional'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B092W7D64G',
@@ -411,6 +428,7 @@ const toysAndGames: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['puzzles', 'classic toys'],
     vibes: ['creative'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B00NHQF6MG',
@@ -430,6 +448,7 @@ const toysAndGames: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['lego', 'building'],
     vibes: ['creative'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B00IUAAK2A',
@@ -449,6 +468,7 @@ const toysAndGames: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['stem', 'puzzles', 'marble runs'],
     vibes: ['creative', 'tech_savvy'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
 ];
 
@@ -474,6 +494,7 @@ const electronics: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['music', 'technology'],
     vibes: ['tech_savvy'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B0CWXNS552',
@@ -493,6 +514,7 @@ const electronics: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['technology', 'organization'],
     vibes: ['tech_savvy', 'practical'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B0CNVCQZG1',
@@ -512,6 +534,7 @@ const electronics: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['reading', 'books'],
     vibes: ['bookworm'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B0CZPLV566',
@@ -531,6 +554,7 @@ const electronics: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['music', 'audio'],
     vibes: ['trendy'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B09B8V1LZ3',
@@ -550,6 +574,7 @@ const electronics: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['smart home', 'technology'],
     vibes: ['tech_savvy'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B0BWDWNH5G',
@@ -569,6 +594,7 @@ const electronics: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['photography', 'creative play'],
     vibes: ['creative'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B0BFC7WQ6R',
@@ -588,6 +614,7 @@ const electronics: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['smart home', 'technology'],
     vibes: ['tech_savvy', 'practical'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B0CFPJYX7P',
@@ -607,6 +634,7 @@ const electronics: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['reading', 'books'],
     vibes: ['bookworm'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B0CQMRKRV5',
@@ -625,7 +653,8 @@ const electronics: CuratedGift[] = [
     recipientTypes: ['him', 'her', 'parents', 'grandparents'],
     occasions: ['christmas', 'birthday'],
     interests: ['streaming', 'tv'],
-    vibes: ['Tech-savvy', 'Homebody'],
+    vibes: ['tech_savvy', 'homebody'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B0BRKPVZB4',
@@ -645,6 +674,7 @@ const electronics: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['music', 'outdoors'],
     vibes: ['trendy', 'adventurous'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B0C1HGKNG7',
@@ -664,6 +694,7 @@ const electronics: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['music', 'audio'],
     vibes: ['trendy'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B0D63657GY',
@@ -683,6 +714,7 @@ const electronics: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['organization', 'technology'],
     vibes: ['practical'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B00EB4ADQW',
@@ -702,6 +734,7 @@ const electronics: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['photography', 'instant cameras'],
     vibes: ['creative'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B0CTNWBT1Z',
@@ -721,6 +754,7 @@ const electronics: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['music', 'portable audio'],
     vibes: ['trendy', 'adventurous'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B0D4Z9C562',
@@ -740,6 +774,7 @@ const electronics: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['music', 'premium audio'],
     vibes: ['trendy', 'luxurious'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B0BL8WSCH3',
@@ -759,6 +794,7 @@ const electronics: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['tablets', 'educational'],
     vibes: ['tech_savvy'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B09DT48V16',
@@ -778,6 +814,7 @@ const electronics: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['music', 'wireless audio'],
     vibes: ['trendy', 'tech_savvy'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
   {
     id: 'amazon:B0C3HCD34R',
@@ -797,6 +834,7 @@ const electronics: CuratedGift[] = [
     occasions: ['christmas', 'birthday'],
     interests: ['music', 'noise cancelling'],
     vibes: ['trendy'],
+    whyThisFits: 'Great gift that matches their interests and preferences.',
   },
 ];
 
