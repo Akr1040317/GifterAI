@@ -230,17 +230,25 @@ export function isProductRelevant(
     });
   });
   
-  // Filter out obvious mismatches
+  // Filter out obvious mismatches based on age range
   const ageInappropriate = recipient.ageRange && (
-    (recipient.ageRange === 'adult' && (
+    // For adults (18+), filter out kids/toddler/children/baby items
+    (['18_24', '25_34', '35_44', '45_54', '55_64', '65_plus'].includes(recipient.ageRange) && (
       titleLower.includes('kids') || 
       titleLower.includes('toddler') || 
       titleLower.includes('children') ||
       titleLower.includes('baby')
     )) ||
-    (recipient.ageRange === 'senior' && (
+    // For seniors (55+), filter out teen/youth items
+    (['55_64', '65_plus'].includes(recipient.ageRange) && (
       titleLower.includes('teen') ||
       titleLower.includes('youth')
+    )) ||
+    // For kids (under 12), filter out adult-specific items
+    (recipient.ageRange === 'under_12' && (
+      titleLower.includes('adult') ||
+      titleLower.includes('professional') ||
+      titleLower.includes('executive')
     ))
   );
   
