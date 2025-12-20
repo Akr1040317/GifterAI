@@ -18,13 +18,18 @@ export interface GeneratedSearchQuery {
  */
 export async function generateSearchQueries(
   recipient: Recipient,
-  occasion: Occasion
+  occasion: Occasion,
+  onComplete?: (prompt: string, response: GeneratedSearchQuery[], tokensUsed?: number) => void
 ): Promise<GeneratedSearchQuery[]> {
   console.log('[QueryGenerator] Generating smart search queries for:', recipient.name);
   
   if (!OPENAI_API_KEY) {
     console.warn('[QueryGenerator] OpenAI not available, using fallback queries');
-    return generateFallbackQueries(recipient, occasion);
+    const fallbackQueries = generateFallbackQueries(recipient, occasion);
+    if (onComplete) {
+      onComplete('Fallback query generation (no OpenAI key)', fallbackQueries);
+    }
+    return fallbackQueries;
   }
 
   const prompt = `You are a gift search expert. Generate 3-5 Amazon search queries for finding the perfect gift.
@@ -103,10 +108,19 @@ Generate 3-5 diverse queries.`;
     const queries: GeneratedSearchQuery[] = content.queries || [];
     console.log('[QueryGenerator] Generated queries:', queries);
     
+    // Call onComplete callback if provided
+    if (onComplete) {
+      onComplete(prompt, queries, data.usage?.total_tokens);
+    }
+    
     return queries.length > 0 ? queries : generateFallbackQueries(recipient, occasion);
   } catch (error) {
     console.error('[QueryGenerator] Error generating queries:', error);
-    return generateFallbackQueries(recipient, occasion);
+    const fallbackQueries = generateFallbackQueries(recipient, occasion);
+    if (onComplete) {
+      onComplete(`Error occurred, using fallback: ${error}`, fallbackQueries);
+    }
+    return fallbackQueries;
   }
 }
 
@@ -180,7 +194,6 @@ export function getCategoryFromInterests(interests: string[]): string {
     // Fashion & Beauty
     'fashion': 'fashion',
     'yoga': 'sporting-goods',
-    'fitness': 'sporting-goods',
   };
   
   // Find first matching category

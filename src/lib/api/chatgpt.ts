@@ -36,7 +36,8 @@ export async function filterAndScoreProducts(
   products: NormalizedProduct[],
   recipient: Recipient,
   occasion: Occasion,
-  bestsellerAsins?: Set<string>
+  bestsellerAsins?: Set<string>,
+  onComplete?: (prompt: string, response: ScoredProduct[], tokensUsed?: number) => void
 ): Promise<ScoredProduct[]> {
   console.log('[ChatGPT] ========================================');
   console.log('[ChatGPT] filterAndScoreProducts: STARTING');
@@ -99,6 +100,12 @@ export async function filterAndScoreProducts(
     });
     
     const result = parseChatGPTResponse(content, products);
+    
+    // Call onComplete callback if provided
+    if (onComplete) {
+      onComplete(prompt, result, data.usage?.total_tokens);
+    }
+    
     console.log('[ChatGPT] filterAndScoreProducts: COMPLETE');
     console.log('[ChatGPT] ========================================');
     return result;
@@ -106,12 +113,19 @@ export async function filterAndScoreProducts(
     console.error('[ChatGPT] ERROR calling ChatGPT:', error);
     console.warn('[ChatGPT] Falling back to simple scoring');
     // Fallback to simple scoring
-    return products.map(p => ({
+    const fallbackResult = products.map(p => ({
       product: p,
       score: 50,
-      lane: 'safe',
+      lane: 'safe' as const,
       whyThisFits: 'Great gift option.',
     }));
+    
+    // Call onComplete callback even for fallback
+    if (onComplete) {
+      onComplete(`Error occurred, using fallback: ${error}`, fallbackResult);
+    }
+    
+    return fallbackResult;
   }
 }
 

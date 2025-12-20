@@ -276,6 +276,10 @@ body {
   animation: float 3s ease-in-out infinite;
 }
 
+.animate-bounce-soft {
+  animation: bounce-soft 2s ease-in-out infinite;
+}
+
 .animate-glow {
   animation: glow 2s ease-in-out infinite;
 }

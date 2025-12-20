@@ -21,6 +21,7 @@ import {
   CuratedGift, 
   RecipientType 
 } from '@/lib/data/giftDatabase';
+import { logRecommendationGeneration, logToConsole, type RecommendationLog } from '@/lib/firebase/recommendationLogging';
 
 interface GenerateRequest {
   recipients: Recipient[];
@@ -117,12 +118,44 @@ async function generateWithAPI(
   occasion: Occasion,
   userIsPrime?: boolean
 ): Promise<LanedRecommendations> {
+  const startTime = Date.now();
   console.log('[API] generateWithAPI: Using RapidAPI + ChatGPT + Bestsellers + Caching');
+  
+  // Initialize log data structure
+  const logData: Partial<RecommendationLog> = {
+    userPreferences: {
+      recipient: {
+        id: recipient.id,
+        name: recipient.name,
+        relationship: recipient.relationship,
+        ageRange: recipient.ageRange,
+        interests: recipient.interests,
+        vibeTags: recipient.vibeTags,
+        budgetCents: recipient.budgetCents,
+        needByDate: recipient.needByDate,
+        sliders: recipient.sliders,
+      },
+      occasion,
+      isPrimeMember: userIsPrime,
+    },
+    chatgpt: {},
+    rapidapi: {},
+    finalRecommendations: {
+      totalProducts: 0,
+      products: [],
+      laneDistribution: { safe: 0, personalized: 0, unique: 0 },
+    },
+    metadata: {
+      generatedAt: new Date(),
+      processingTimeMs: 0,
+    },
+  };
   
   // Step 1: Fetch bestsellers (check cache first, then API)
   console.log('[API] Step 1: Fetching bestsellers...');
   let bestsellers: NormalizedProduct[] = [];
   const bestsellerAsins = new Set<string>();
+  const bestsellerLogs: RecommendationLog['rapidapi']['bestsellers'] = [];
   
   try {
     // Try to get from cache first
@@ -142,6 +175,20 @@ async function generateWithAPI(
         bestsellers.push(...categoryBestsellers);
         categoryBestsellers.forEach((p: NormalizedProduct) => bestsellerAsins.add(p.retailerProductId));
         
+        // Log bestseller data
+        bestsellerLogs.push({
+          category,
+          productsReturned: categoryBestsellers.length,
+          products: categoryBestsellers.slice(0, 10).map(p => ({
+            asin: p.retailerProductId,
+            title: p.title,
+            price: p.price.amountCents,
+            rating: p.rating,
+            reviewCount: p.reviewCount,
+          })),
+          timestamp: new Date(),
+        });
+        
         // Cache the results
         await cacheBestsellers(category, categoryBestsellers);
       }
@@ -151,8 +198,22 @@ async function generateWithAPI(
     if (bestsellers.length === 0) {
       bestsellers = await getBestsellersForRecipient(recipient, 30, userIsPrime);
       bestsellers.forEach(p => bestsellerAsins.add(p.retailerProductId));
+      
+      bestsellerLogs.push({
+        category: 'general',
+        productsReturned: bestsellers.length,
+        products: bestsellers.slice(0, 10).map(p => ({
+          asin: p.retailerProductId,
+          title: p.title,
+          price: p.price.amountCents,
+          rating: p.rating,
+          reviewCount: p.reviewCount,
+        })),
+        timestamp: new Date(),
+      });
     }
     
+    logData.rapidapi!.bestsellers = bestsellerLogs;
     console.log(`[API] Step 1 Complete: Got ${bestsellers.length} bestsellers`);
   } catch (error) {
     console.warn('[API] Error fetching bestsellers, continuing without them:', error);
@@ -160,12 +221,22 @@ async function generateWithAPI(
   
   // Step 2: Generate smart search queries using ChatGPT
   console.log('[API] Step 2a: Generating smart search queries...');
-  const searchQueries = await generateSearchQueries(recipient, occasion);
+  const searchQueryStartTime = Date.now();
+  const searchQueries = await generateSearchQueries(recipient, occasion, (prompt, response, tokensUsed) => {
+    // Store ChatGPT search query generation data
+    logData.chatgpt!.searchQueryGeneration = {
+      prompt,
+      response,
+      timestamp: new Date(),
+      tokensUsed,
+    };
+  });
   console.log(`[API] Generated ${searchQueries.length} search queries`);
   
   // Step 2b: Search for personalized products using RapidAPI with smart queries
   console.log('[API] Step 2b: Calling RapidAPI search with smart queries...');
   const searchProducts_results: NormalizedProduct[] = [];
+  const searchQueryLogs: RecommendationLog['rapidapi']['searchQueries'] = [];
   
   // Use first smart query (most relevant)
   if (searchQueries.length > 0) {
@@ -173,6 +244,20 @@ async function generateWithAPI(
     console.log(`[API] Using primary query: "${primaryQuery.query}" (${primaryQuery.reasoning})`);
     const primaryResults = await searchProducts(recipient, occasion, 30, userIsPrime, primaryQuery.query);
     searchProducts_results.push(...primaryResults);
+    
+    searchQueryLogs.push({
+      query: primaryQuery.query,
+      category: primaryQuery.category,
+      productsReturned: primaryResults.length,
+      products: primaryResults.slice(0, 10).map(p => ({
+        asin: p.retailerProductId,
+        title: p.title,
+        price: p.price.amountCents,
+        rating: p.rating,
+        reviewCount: p.reviewCount,
+      })),
+      timestamp: new Date(),
+    });
   }
   
   // Use additional queries if we need more products
@@ -181,12 +266,29 @@ async function generateWithAPI(
       try {
         const results = await searchProducts(recipient, occasion, 15, userIsPrime, query.query);
         searchProducts_results.push(...results);
+        
+        searchQueryLogs.push({
+          query: query.query,
+          category: query.category,
+          productsReturned: results.length,
+          products: results.slice(0, 10).map(p => ({
+            asin: p.retailerProductId,
+            title: p.title,
+            price: p.price.amountCents,
+            rating: p.rating,
+            reviewCount: p.reviewCount,
+          })),
+          timestamp: new Date(),
+        });
+        
         if (searchProducts_results.length >= 50) break;
       } catch (error) {
         console.warn(`[API] Error with query "${query.query}":`, error);
       }
     }
   }
+  
+  logData.rapidapi!.searchQueries = searchQueryLogs;
   
   // Filter products for relevance before combining
   const relevantSearchProducts = searchProducts_results.filter(p => isProductRelevant(p, recipient));
@@ -241,7 +343,27 @@ async function generateWithAPI(
   
   // Step 5: Filter and score using ChatGPT (with bestseller info)
   console.log('[API] Step 5: Calling ChatGPT for filtering/scoring...');
-  const chatGptScored = await filterAndScoreProducts(allProducts, recipient, occasion, bestsellerAsins);
+  const chatGptScored = await filterAndScoreProducts(
+    allProducts, 
+    recipient, 
+    occasion, 
+    bestsellerAsins,
+    (prompt, response, tokensUsed) => {
+      // Store ChatGPT product scoring data
+      logData.chatgpt!.productScoring = {
+        prompt,
+        response: response.map(r => ({
+          asin: r.product.retailerProductId,
+          score: r.score,
+          lane: r.lane,
+          whyThisFits: r.whyThisFits,
+        })),
+        timestamp: new Date(),
+        tokensUsed,
+        productsScored: allProducts.length,
+      };
+    }
+  );
   console.log(`[API] Step 5 Complete: ChatGPT scored ${chatGptScored.length} products`);
   
   // Step 6: Apply hybrid scoring (combines ChatGPT score with popularity)
@@ -327,6 +449,38 @@ async function generateWithAPI(
   
   const finalProducts = [...safeProducts, ...personalizedProducts, ...uniqueProducts];
   
+  // Create final score map for logging
+  const finalScoreMap = new Map<string, number>();
+  hybridScored.forEach(({ product, finalScore }) => {
+    finalScoreMap.set(product.retailerProductId, finalScore);
+  });
+  
+  // Build final recommendations log
+  logData.finalRecommendations = {
+    totalProducts: finalProducts.length,
+    products: finalProducts.map(p => {
+      const chatGptResult = chatGptScored.find(c => c.product.retailerProductId === p.retailerProductId);
+      return {
+        id: p.id,
+        asin: p.retailerProductId,
+        title: p.title,
+        price: p.price.amountCents,
+        rating: p.rating,
+        reviewCount: p.reviewCount,
+        lane: chatGptResult?.lane || 'safe',
+        whyThisFits: chatGptResult?.whyThisFits || p.whyThisFits || 'Great gift option.',
+        finalScore: finalScoreMap.get(p.retailerProductId),
+      };
+    }),
+    laneDistribution: {
+      safe: safeProducts.length,
+      personalized: personalizedProducts.length,
+      unique: uniqueProducts.length,
+    },
+  };
+  
+  logData.metadata!.processingTimeMs = Date.now() - startTime;
+  
   console.log('[API] Step 7 Complete: Lane distribution:', {
     safe: safeProducts.length,
     personalized: personalizedProducts.length,
@@ -334,6 +488,20 @@ async function generateWithAPI(
     total: finalProducts.length,
     bestsellersIncluded: finalProducts.filter(p => bestsellerAsins.has(p.retailerProductId)).length,
   });
+  
+  // Log to console and Firebase
+  try {
+    const completeLog = logData as RecommendationLog;
+    logToConsole(completeLog);
+    
+    // Try to get userId from request headers if available
+    // For now, log anonymously (can be enhanced later)
+    await logRecommendationGeneration(completeLog);
+    console.log('[API] Recommendation log saved to Firebase');
+  } catch (error) {
+    console.error('[API] Error logging recommendation data:', error);
+    // Don't fail the request if logging fails
+  }
   
   console.log('[API] generateWithAPI: COMPLETE');
   

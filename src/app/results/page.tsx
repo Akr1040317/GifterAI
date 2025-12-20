@@ -11,6 +11,7 @@ import { CartDrawer } from '@/components/results/CartDrawer';
 import { SignupBanner } from '@/components/results/SignupBanner';
 import { SignupModal } from '@/components/results/SignupModal';
 import { Button } from '@/components/ui/Button';
+import { LoadingProgress } from '@/components/wizard/LoadingProgress';
 import { NormalizedProduct } from '@/lib/types/product';
 
 export default function ResultsPage() {
@@ -34,6 +35,7 @@ export default function ResultsPage() {
   const [showBanner, setShowBanner] = useState(true);
   const [showResultsGate, setShowResultsGate] = useState(false);
   const [hasSkippedResultsSignup, setHasSkippedResultsSignup] = useState(false);
+  const [generationProgress, setGenerationProgress] = useState(0);
 
   // Set initial active recipient
   useEffect(() => {
@@ -67,13 +69,25 @@ export default function ResultsPage() {
 
   const generateRecommendations = async () => {
     setIsGenerating(true);
+    setGenerationProgress(0);
+    
+    // Simulate progress updates
+    const progressInterval = setInterval(() => {
+      setGenerationProgress((prev) => {
+        if (prev >= 90) return prev; // Don't go to 100 until done
+        // Accelerate progress (slower at start, faster later)
+        const increment = prev < 40 ? 5 : prev < 70 ? 8 : 10;
+        return Math.min(prev + increment, 90);
+      });
+    }, 800); // Update every 800ms
+    
     try {
       const response = await fetch('/api/recommendations/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
           recipients, 
-          occasion,
+          occasion: occasion || 'just_because',
           isPrimeMember: isPrimeMember ?? undefined,
         }),
       });
@@ -81,9 +95,14 @@ export default function ResultsPage() {
       if (response.ok) {
         const data = await response.json();
         setRecommendations(data.recommendations);
+        
+        // Complete progress
+        setGenerationProgress(100);
+        clearInterval(progressInterval);
       }
     } catch (error) {
       console.error('Error generating recommendations:', error);
+      clearInterval(progressInterval);
     } finally {
       setIsGenerating(false);
     }
@@ -176,18 +195,11 @@ export default function ResultsPage() {
   // Loading state
   if (isGenerating) {
     return (
-      <div className="min-h-screen bg-hero flex flex-col items-center justify-center p-8 text-center">
-        <div className="w-24 h-24 mb-8 relative">
-          <div className="absolute inset-0 rounded-full border-4 border-[var(--dark-700)]"></div>
-          <div className="absolute inset-0 rounded-full border-4 border-[var(--coral-500)] border-t-transparent animate-spin"></div>
-          <div className="absolute inset-4 rounded-full bg-gradient-to-br from-[var(--coral-500)] to-[var(--coral-600)] animate-pulse-soft"></div>
-        </div>
-        <h1 className="text-2xl font-bold text-white mb-4 heading-display">
-          Finding perfect gifts...
-        </h1>
-        <p className="text-[var(--dark-300)]">
-          Searching across retailers and ranking products for your recipients
-        </p>
+      <div className="min-h-screen bg-hero flex flex-col items-center justify-center p-8">
+        <LoadingProgress 
+          occasion={occasion || 'just_because'} 
+          progress={generationProgress} 
+        />
       </div>
     );
   }

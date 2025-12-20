@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useOnboardingStore, selectCanProceedFromStep } from '@/lib/store/onboardingStore';
 import { WizardNavigation } from '@/components/wizard/WizardNavigation';
 import { Button } from '@/components/ui/Button';
@@ -12,6 +12,7 @@ import { RecipientBuilder } from '@/components/wizard/RecipientBuilder';
 import { InterestSelector } from '@/components/wizard/InterestSelector';
 import { PreferenceSliders } from '@/components/wizard/PreferenceSliders';
 import { OnboardingSignupPrompt } from '@/components/wizard/OnboardingSignupPrompt';
+import { LoadingProgress } from '@/components/wizard/LoadingProgress';
 import {
   Occasion,
   AcquisitionSource,
@@ -476,17 +477,33 @@ function Step7Preferences() {
 
 function Step8Generate() {
   const router = useRouter();
-  const { recipients, isGenerating, setIsGenerating, setRecommendations, occasion } = useOnboardingStore();
+  const { recipients, isGenerating, setIsGenerating, setRecommendations, occasion, isPrimeMember } = useOnboardingStore();
+  const [progress, setProgress] = useState(0);
 
   const handleGenerate = async () => {
     setIsGenerating(true);
+    setProgress(0);
+    
+    // Simulate progress updates
+    const progressInterval = setInterval(() => {
+      setProgress((prev) => {
+        if (prev >= 90) return prev; // Don't go to 100 until done
+        // Accelerate progress (slower at start, faster later)
+        const increment = prev < 40 ? 5 : prev < 70 ? 8 : 10;
+        return Math.min(prev + increment, 90);
+      });
+    }, 800); // Update every 800ms
     
     try {
       // Call the recommendations API
       const response = await fetch('/api/recommendations/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ recipients, occasion }),
+        body: JSON.stringify({ 
+          recipients, 
+          occasion: occasion || 'just_because',
+          isPrimeMember: isPrimeMember ?? undefined,
+        }),
       });
 
       if (!response.ok) {
@@ -496,10 +513,17 @@ function Step8Generate() {
       const data = await response.json();
       setRecommendations(data.recommendations);
       
-      // Redirect to results
-      router.push('/results');
+      // Complete progress
+      setProgress(100);
+      clearInterval(progressInterval);
+      
+      // Small delay to show 100% completion
+      setTimeout(() => {
+        router.push('/results');
+      }, 500);
     } catch (error) {
       console.error('Error generating recommendations:', error);
+      clearInterval(progressInterval);
       // For now, redirect anyway with mock data handling in results
       router.push('/results');
     } finally {
@@ -510,21 +534,10 @@ function Step8Generate() {
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] text-center">
       {isGenerating ? (
-        <>
-          <div className="w-24 h-24 mb-8 relative">
-            <div className="absolute inset-0 rounded-full border-4 border-[var(--dark-700)]"></div>
-            <div className="absolute inset-0 rounded-full border-4 border-[var(--coral-500)] border-t-transparent animate-spin"></div>
-            <div className="absolute inset-4 rounded-full bg-gradient-to-br from-[var(--coral-500)] to-[var(--coral-600)] animate-pulse-soft"></div>
-          </div>
-          
-          <h1 className="heading-display text-2xl text-white mb-4">
-            Finding perfect gifts...
-          </h1>
-          
-          <p className="text-[var(--dark-300)] max-w-md">
-            Searching across retailers and matching products to your recipients&apos; interests
-          </p>
-        </>
+        <LoadingProgress 
+          occasion={occasion || 'just_because'} 
+          progress={progress} 
+        />
       ) : (
         <>
           <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-[var(--coral-500)] to-[var(--coral-600)] flex items-center justify-center mb-8">
