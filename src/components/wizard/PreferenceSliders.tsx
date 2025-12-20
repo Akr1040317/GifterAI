@@ -1,114 +1,115 @@
 'use client';
 
-import { Slider } from '@/components/ui/Slider';
-import { PreferenceSliders as SliderValues } from '@/lib/types/onboarding';
+import { PreferenceSlider } from '@/components/ui/Slider';
+import { PreferenceSliders as PreferenceSlidersType } from '@/lib/types/onboarding';
 
 interface PreferenceSlidersProps {
-  sliders: SliderValues;
-  onUpdate: (sliders: Partial<SliderValues>) => void;
+  sliders: PreferenceSlidersType;
+  onUpdate: (sliders: PreferenceSlidersType) => void;
   recipientName?: string;
 }
+
+const SLIDER_INFO = [
+  {
+    key: 'practicalSentimental' as const,
+    leftLabel: '🔧 Practical',
+    rightLabel: '💕 Sentimental',
+    description: 'Does this person prefer useful items or meaningful, emotional gifts?',
+  },
+  {
+    key: 'safeUnique' as const,
+    leftLabel: '✅ Safe bet',
+    rightLabel: '✨ Unique find',
+    description: 'Should we stick to crowd-pleasers or find something unexpected?',
+  },
+  {
+    key: 'budgetPremium' as const,
+    leftLabel: '💰 Value-focused',
+    rightLabel: '👑 Premium feel',
+    description: 'Maximize quantity and value, or go for one special luxury item?',
+  },
+];
 
 export function PreferenceSliders({
   sliders,
   onUpdate,
-  recipientName = 'them',
+  recipientName,
 }: PreferenceSlidersProps) {
+  const handleSliderChange = (key: keyof PreferenceSlidersType, value: number) => {
+    onUpdate({
+      ...sliders,
+      [key]: value,
+    });
+  };
+
   return (
-    <div className="space-y-8">
-      <div className="text-center mb-8">
-        <p className="text-[var(--navy-600)]">
-          Fine-tune what kind of gifts work best for{' '}
-          <span className="font-semibold text-[var(--coral-600)]">{recipientName}</span>
+    <div className="space-y-8 p-6 bg-[var(--dark-800)] rounded-2xl border border-[var(--dark-700)]">
+      {recipientName && (
+        <p className="text-sm text-[var(--dark-400)] text-center">
+          Help us understand what kind of gifts {recipientName} would appreciate
         </p>
-      </div>
+      )}
 
-      {/* Practical vs Sentimental */}
-      <div className="p-6 bg-[var(--gray-50)] rounded-2xl">
-        <div className="flex items-start gap-4 mb-4">
-          <div className="p-2 bg-white rounded-lg shadow-sm">
-            <svg className="w-6 h-6 text-[var(--navy-600)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"
-              />
-            </svg>
-          </div>
-          <div className="flex-1">
-            <h3 className="font-semibold text-[var(--navy-800)]">Gift Style</h3>
-            <p className="text-sm text-[var(--gray-500)]">
-              Useful everyday items vs meaningful keepsakes
-            </p>
-          </div>
+      {SLIDER_INFO.map((slider, index) => (
+        <div key={slider.key} className="space-y-3">
+          <p className="text-sm text-[var(--dark-300)]">{slider.description}</p>
+          <PreferenceSlider
+            value={sliders[slider.key]}
+            onChange={(value) => handleSliderChange(slider.key, value)}
+            leftLabel={slider.leftLabel}
+            rightLabel={slider.rightLabel}
+          />
+          {index < SLIDER_INFO.length - 1 && (
+            <div className="pt-4 border-b border-[var(--dark-700)]" />
+          )}
         </div>
-        <Slider
-          value={sliders.practicalSentimental}
-          onChange={(value) => onUpdate({ practicalSentimental: value })}
-          leftLabel="Practical"
-          rightLabel="Sentimental"
-        />
-      </div>
+      ))}
 
-      {/* Safe vs Unique */}
-      <div className="p-6 bg-[var(--gray-50)] rounded-2xl">
-        <div className="flex items-start gap-4 mb-4">
-          <div className="p-2 bg-white rounded-lg shadow-sm">
-            <svg className="w-6 h-6 text-[var(--navy-600)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
-              />
-            </svg>
-          </div>
-          <div className="flex-1">
-            <h3 className="font-semibold text-[var(--navy-800)]">Risk Level</h3>
-            <p className="text-sm text-[var(--gray-500)]">
-              Crowd-pleasers vs unexpected discoveries
-            </p>
-          </div>
+      {/* Visual indicator of current preferences */}
+      <div className="pt-4 border-t border-[var(--dark-700)]">
+        <p className="text-sm font-medium text-[var(--dark-200)] mb-3">Gift style preview</p>
+        <div className="flex flex-wrap gap-2">
+          {sliders.practicalSentimental < 40 && (
+            <span className="px-3 py-1 bg-blue-500/20 text-blue-400 rounded-full text-xs font-medium">
+              Practical
+            </span>
+          )}
+          {sliders.practicalSentimental > 60 && (
+            <span className="px-3 py-1 bg-pink-500/20 text-pink-400 rounded-full text-xs font-medium">
+              Sentimental
+            </span>
+          )}
+          {sliders.safeUnique < 40 && (
+            <span className="px-3 py-1 bg-green-500/20 text-green-400 rounded-full text-xs font-medium">
+              Crowd-pleaser
+            </span>
+          )}
+          {sliders.safeUnique > 60 && (
+            <span className="px-3 py-1 bg-purple-500/20 text-purple-400 rounded-full text-xs font-medium">
+              One-of-a-kind
+            </span>
+          )}
+          {sliders.budgetPremium < 40 && (
+            <span className="px-3 py-1 bg-yellow-500/20 text-yellow-400 rounded-full text-xs font-medium">
+              Great value
+            </span>
+          )}
+          {sliders.budgetPremium > 60 && (
+            <span className="px-3 py-1 bg-amber-500/20 text-amber-400 rounded-full text-xs font-medium">
+              Luxury
+            </span>
+          )}
+          {sliders.practicalSentimental >= 40 && sliders.practicalSentimental <= 60 &&
+           sliders.safeUnique >= 40 && sliders.safeUnique <= 60 &&
+           sliders.budgetPremium >= 40 && sliders.budgetPremium <= 60 && (
+            <span className="px-3 py-1 bg-[var(--coral-500)]/20 text-[var(--coral-400)] rounded-full text-xs font-medium">
+              Balanced mix
+            </span>
+          )}
         </div>
-        <Slider
-          value={sliders.safeUnique}
-          onChange={(value) => onUpdate({ safeUnique: value })}
-          leftLabel="Safe bets"
-          rightLabel="Unique finds"
-        />
-      </div>
-
-      {/* Budget-Friendly vs Premium */}
-      <div className="p-6 bg-[var(--gray-50)] rounded-2xl">
-        <div className="flex items-start gap-4 mb-4">
-          <div className="p-2 bg-white rounded-lg shadow-sm">
-            <svg className="w-6 h-6 text-[var(--navy-600)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
-              />
-            </svg>
-          </div>
-          <div className="flex-1">
-            <h3 className="font-semibold text-[var(--navy-800)]">Feel</h3>
-            <p className="text-sm text-[var(--gray-500)]">
-              Great value picks vs luxe splurges
-            </p>
-          </div>
-        </div>
-        <Slider
-          value={sliders.budgetPremium}
-          onChange={(value) => onUpdate({ budgetPremium: value })}
-          leftLabel="Budget-friendly"
-          rightLabel="Premium feel"
-        />
       </div>
     </div>
   );
 }
 
 export default PreferenceSliders;
-

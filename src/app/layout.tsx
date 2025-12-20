@@ -1,35 +1,24 @@
-import type { Metadata } from 'next';
-import { DM_Sans, Space_Grotesk } from 'next/font/google';
-import './globals.css';
+import type { Metadata } from "next";
+import { DM_Sans, Space_Grotesk } from "next/font/google";
+import "./globals.css";
+import { AuthProvider } from "@/components/providers/AuthProvider";
 
 const dmSans = DM_Sans({
-  subsets: ['latin'],
-  variable: '--font-body',
-  display: 'swap',
+  variable: "--font-body",
+  subsets: ["latin"],
+  display: "swap",
 });
 
 const spaceGrotesk = Space_Grotesk({
-  subsets: ['latin'],
-  variable: '--font-display',
-  display: 'swap',
+  variable: "--font-display",
+  subsets: ["latin"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: 'GiftCart AI - Find Perfect Gifts for Everyone',
-  description:
-    'AI-powered gift recommendations that match your recipients perfectly. Build your gift list, get personalized suggestions, and shop across multiple retailers.',
-  keywords: [
-    'gift finder',
-    'gift recommendations',
-    'AI gifts',
-    'personalized gifts',
-    'gift shopping',
-  ],
-  openGraph: {
-    title: 'GiftCart AI - Find Perfect Gifts for Everyone',
-    description: 'AI-powered gift recommendations that match your recipients perfectly.',
-    type: 'website',
-  },
+  title: "GiftCart AI - Find the Perfect Gift for Everyone",
+  description: "AI-powered gift recommendations. Tell us about your recipients and get personalized gift ideas from top retailers that match their interests, your budget, and timeline.",
+  keywords: ["gift ideas", "gift finder", "AI gifts", "personalized gifts", "holiday shopping"],
 };
 
 export default function RootLayout({
@@ -39,8 +28,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${dmSans.variable} ${spaceGrotesk.variable}`}>
-      <body className="min-h-screen bg-background text-foreground antialiased">
-        {children}
+      <body className="antialiased">
+        <AuthProvider>
+          {children}
+        </AuthProvider>
       </body>
     </html>
   );

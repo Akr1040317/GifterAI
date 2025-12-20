@@ -1,181 +1,208 @@
 'use client';
 
-import { ButtonHTMLAttributes, forwardRef } from 'react';
+import { ReactNode } from 'react';
 
-type ChipVariant = 'default' | 'selected' | 'outline';
-type ChipSize = 'sm' | 'md' | 'lg';
-
-interface ChipProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: ChipVariant;
-  size?: ChipSize;
+interface ChipProps {
+  children: ReactNode;
   selected?: boolean;
+  onClick?: () => void;
+  disabled?: boolean;
+  size?: 'sm' | 'md' | 'lg';
+  variant?: 'default' | 'interest' | 'avoid';
   removable?: boolean;
   onRemove?: () => void;
-  leftIcon?: React.ReactNode;
+  icon?: ReactNode;
 }
 
-const variantStyles: Record<ChipVariant, { base: string; selected: string }> = {
-  default: {
-    base: `
-      bg-[var(--gray-100)] text-[var(--navy-700)]
-      hover:bg-[var(--gray-200)]
-      border border-transparent
-    `,
-    selected: `
-      bg-[var(--coral-100)] text-[var(--coral-700)]
-      border border-[var(--coral-300)]
-      hover:bg-[var(--coral-200)]
-    `,
-  },
-  selected: {
-    base: `
-      bg-[var(--coral-500)] text-white
-      hover:bg-[var(--coral-600)]
-    `,
-    selected: `
-      bg-[var(--coral-500)] text-white
-      hover:bg-[var(--coral-600)]
-    `,
-  },
-  outline: {
-    base: `
-      bg-transparent text-[var(--navy-600)]
-      border border-[var(--gray-300)]
-      hover:border-[var(--coral-400)] hover:text-[var(--coral-600)]
-    `,
-    selected: `
-      bg-[var(--coral-50)] text-[var(--coral-600)]
-      border border-[var(--coral-400)]
-    `,
-  },
-};
-
-const sizeStyles: Record<ChipSize, string> = {
-  sm: 'px-2.5 py-1 text-xs gap-1',
-  md: 'px-3 py-1.5 text-sm gap-1.5',
-  lg: 'px-4 py-2 text-base gap-2',
-};
-
-export const Chip = forwardRef<HTMLButtonElement, ChipProps>(
-  (
-    {
-      variant = 'default',
-      size = 'md',
-      selected = false,
-      removable = false,
-      onRemove,
-      leftIcon,
-      className = '',
-      children,
-      onClick,
-      ...props
-    },
-    ref
-  ) => {
-    const styles = variantStyles[variant];
-
-    const handleRemove = (e: React.MouseEvent) => {
-      e.stopPropagation();
-      onRemove?.();
-    };
-
-    return (
-      <button
-        ref={ref}
-        type="button"
-        onClick={onClick}
-        className={`
-          inline-flex items-center justify-center
-          font-medium rounded-full
-          transition-all duration-150 ease-out
-          focus-ring
-          ${selected ? styles.selected : styles.base}
-          ${sizeStyles[size]}
-          ${className}
-        `}
-        {...props}
-      >
-        {leftIcon && <span className="flex-shrink-0">{leftIcon}</span>}
-        <span>{children}</span>
-        {removable && (
-          <button
-            type="button"
-            onClick={handleRemove}
-            className="
-              ml-1 -mr-1 p-0.5 rounded-full
-              hover:bg-black/10
-              transition-colors
-            "
-            aria-label="Remove"
-          >
-            <svg
-              className="w-3 h-3"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
-          </button>
-        )}
-      </button>
-    );
-  }
-);
-
-Chip.displayName = 'Chip';
-
-// Chip Group for selecting multiple options
-interface ChipGroupProps<T extends string> {
-  options: { value: T; label: string; icon?: React.ReactNode }[];
-  selected: T[];
-  onChange: (selected: T[]) => void;
-  multiple?: boolean;
-  size?: ChipSize;
-  className?: string;
-}
-
-export function ChipGroup<T extends string>({
-  options,
-  selected,
-  onChange,
-  multiple = true,
+export function Chip({
+  children,
+  selected = false,
+  onClick,
+  disabled = false,
   size = 'md',
-  className = '',
-}: ChipGroupProps<T>) {
-  const handleSelect = (value: T) => {
-    if (multiple) {
-      if (selected.includes(value)) {
-        onChange(selected.filter((v) => v !== value));
-      } else {
-        onChange([...selected, value]);
-      }
-    } else {
-      onChange(selected.includes(value) ? [] : [value]);
+  variant = 'default',
+  removable = false,
+  onRemove,
+  icon,
+}: ChipProps) {
+  const sizeStyles = {
+    sm: 'px-2.5 py-1 text-xs gap-1',
+    md: 'px-3 py-1.5 text-sm gap-1.5',
+    lg: 'px-4 py-2 text-base gap-2',
+  };
+
+  const getVariantStyles = () => {
+    if (variant === 'avoid') {
+      return selected
+        ? 'bg-red-500/20 text-red-400 border-red-500/50'
+        : 'bg-[var(--dark-800)] text-[var(--dark-300)] border-[var(--dark-700)] hover:border-[var(--dark-600)]';
+    }
+    if (variant === 'interest') {
+      return selected
+        ? 'bg-[var(--coral-500)]/20 text-[var(--coral-400)] border-[var(--coral-500)]/50'
+        : 'bg-[var(--dark-800)] text-[var(--dark-300)] border-[var(--dark-700)] hover:border-[var(--dark-600)]';
+    }
+    // default
+    return selected
+      ? 'bg-[var(--coral-500)]/20 text-[var(--coral-400)] border-[var(--coral-500)]/50'
+      : 'bg-[var(--dark-800)] text-[var(--dark-300)] border-[var(--dark-700)] hover:border-[var(--dark-600)] hover:text-white';
+  };
+
+  const handleClick = () => {
+    if (!disabled && onClick) {
+      onClick();
     }
   };
 
-  return (
-    <div className={`flex flex-wrap gap-2 ${className}`}>
-      {options.map((option) => (
-        <Chip
-          key={option.value}
-          size={size}
-          selected={selected.includes(option.value)}
-          onClick={() => handleSelect(option.value)}
-          leftIcon={option.icon}
+  const handleRemove = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (onRemove) {
+      onRemove();
+    }
+  };
+
+  // Use a div wrapper when removable to avoid nested buttons (hydration error)
+  const chipContent = (
+    <>
+      {icon && <span className="flex-shrink-0">{icon}</span>}
+      <span>{children}</span>
+      {removable && (
+        <span
+          role="button"
+          tabIndex={0}
+          onClick={handleRemove}
+          onKeyDown={(e) => e.key === 'Enter' && onRemove?.()}
+          className="ml-1 p-0.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
         >
-          {option.label}
-        </Chip>
-      ))}
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </span>
+      )}
+    </>
+  );
+
+  const baseClassName = `
+    inline-flex items-center
+    rounded-full border
+    font-medium
+    transition-all duration-200
+    ${sizeStyles[size]}
+    ${getVariantStyles()}
+    ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
+  `;
+
+  // When removable, use a div to avoid nested buttons
+  if (removable) {
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={handleClick}
+        onKeyDown={(e) => e.key === 'Enter' && onClick?.()}
+        className={baseClassName}
+      >
+        {chipContent}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      disabled={disabled}
+      className={baseClassName}
+    >
+      {chipContent}
+    </button>
+  );
+}
+
+interface ChipGroupProps {
+  children: ReactNode;
+  label?: string;
+  wrap?: boolean;
+}
+
+export function ChipGroup({ children, label, wrap = true }: ChipGroupProps) {
+  return (
+    <div>
+      {label && (
+        <label className="block mb-2 text-sm font-medium text-[var(--dark-200)]">
+          {label}
+        </label>
+      )}
+      <div className={`flex gap-2 ${wrap ? 'flex-wrap' : 'overflow-x-auto'}`}>
+        {children}
+      </div>
     </div>
   );
 }
 
-export default Chip;
+// Predefined chip data for common use cases
+export const VIBE_TAGS = [
+  'Adventurous',
+  'Creative',
+  'Tech-savvy',
+  'Homebody',
+  'Foodie',
+  'Fitness enthusiast',
+  'Bookworm',
+  'Minimalist',
+  'Luxury lover',
+  'Eco-conscious',
+  'Practical',
+  'Sentimental',
+  'Trendy',
+  'Classic/Traditional',
+  'DIY/Maker',
+  'Music lover',
+  'Sports fan',
+  'Pet lover',
+  'Gamer',
+  'Artsy',
+];
 
+export const AGE_RANGES = [
+  '0-12',
+  '13-17',
+  '18-24',
+  '25-34',
+  '35-44',
+  '45-54',
+  '55-64',
+  '65+',
+];
+
+export const RELATIONSHIPS = [
+  'Partner/Spouse',
+  'Parent',
+  'Sibling',
+  'Child',
+  'Grandparent',
+  'Friend',
+  'Coworker',
+  'Boss',
+  'Teacher',
+  'Neighbor',
+  'In-law',
+  'Other',
+];
+
+export const BUDGET_PRESETS = [
+  { label: 'Under $25', value: 2500 },
+  { label: '$25-$50', value: 5000 },
+  { label: '$50-$100', value: 10000 },
+  { label: '$100-$200', value: 20000 },
+  { label: '$200-$500', value: 50000 },
+  { label: '$500+', value: 100000 },
+];
+
+export const NEED_BY_PRESETS = [
+  { label: 'This week', days: 7 },
+  { label: 'Next week', days: 14 },
+  { label: 'This month', days: 30 },
+  { label: '2-3 months', days: 90 },
+  { label: 'No rush', days: 365 },
+];

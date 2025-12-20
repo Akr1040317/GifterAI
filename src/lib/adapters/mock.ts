@@ -294,3 +294,6 @@ export const walmartAdapter = new MockRetailerAdapter('walmart');
 export const targetAdapter = new MockRetailerAdapter('target');
 export const dicksAdapter = new MockRetailerAdapter('dicks');
 
+
+
+

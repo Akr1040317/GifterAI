@@ -1,16 +1,8 @@
 'use client';
 
 import { Input } from '@/components/ui/Input';
-import { ChipGroup } from '@/components/ui/Chip';
-import {
-  Recipient,
-  Relationship,
-  AgeRange,
-  VibeTag,
-  RELATIONSHIP_LABELS,
-  AGE_RANGE_LABELS,
-  VIBE_TAG_LABELS,
-} from '@/lib/types/onboarding';
+import { Chip, ChipGroup } from '@/components/ui/Chip';
+import { Recipient, Relationship, AgeRange, VibeTag, RELATIONSHIP_LABELS, AGE_RANGE_LABELS, VIBE_TAG_LABELS } from '@/lib/types/onboarding';
 
 interface RecipientBuilderProps {
   recipient: Recipient;
@@ -19,17 +11,10 @@ interface RecipientBuilderProps {
   totalRecipients: number;
 }
 
-const relationships: { value: Relationship; label: string }[] = Object.entries(
-  RELATIONSHIP_LABELS
-).map(([value, label]) => ({ value: value as Relationship, label }));
-
-const ageRanges: { value: AgeRange; label: string }[] = Object.entries(
-  AGE_RANGE_LABELS
-).map(([value, label]) => ({ value: value as AgeRange, label }));
-
-const vibeTags: { value: VibeTag; label: string }[] = Object.entries(
-  VIBE_TAG_LABELS
-).map(([value, label]) => ({ value: value as VibeTag, label }));
+// Get all relationships from the labels
+const RELATIONSHIPS = Object.keys(RELATIONSHIP_LABELS) as Relationship[];
+const AGE_RANGES = Object.keys(AGE_RANGE_LABELS) as AgeRange[];
+const VIBE_TAGS = Object.keys(VIBE_TAG_LABELS) as VibeTag[];
 
 export function RecipientBuilder({
   recipient,
@@ -38,81 +23,78 @@ export function RecipientBuilder({
   totalRecipients,
 }: RecipientBuilderProps) {
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="text-center">
-        <div className="inline-flex items-center gap-2 px-3 py-1 bg-[var(--coral-100)] text-[var(--coral-700)] rounded-full text-sm font-medium mb-2">
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-            />
-          </svg>
-          Recipient {recipientNumber} of {totalRecipients}
+    <div className="space-y-6 p-6 bg-[var(--dark-800)] rounded-2xl border border-[var(--dark-700)]">
+      {totalRecipients > 1 && (
+        <div className="flex items-center justify-between pb-4 border-b border-[var(--dark-700)]">
+          <span className="text-sm text-[var(--dark-400)]">
+            Recipient {recipientNumber} of {totalRecipients}
+          </span>
         </div>
-      </div>
+      )}
 
-      {/* Name Input */}
+      {/* Name */}
       <Input
-        label="What should we call them?"
-        placeholder="e.g., Mom, John, Best Friend"
+        label="Name or nickname"
+        placeholder="e.g. Mom, John, Boss"
         value={recipient.name}
         onChange={(e) => onUpdate({ name: e.target.value })}
       />
 
       {/* Relationship */}
-      <div>
-        <label className="block mb-2 text-sm font-medium text-[var(--navy-700)]">
-          Your relationship
-        </label>
-        <ChipGroup
-          options={relationships}
-          selected={recipient.relationship ? [recipient.relationship] : []}
-          onChange={(selected) =>
-            onUpdate({ relationship: selected[0] || '' })
-          }
-          multiple={false}
-        />
-      </div>
+      <ChipGroup label="Relationship">
+        {RELATIONSHIPS.map((rel) => (
+          <Chip
+            key={rel}
+            selected={recipient.relationship === rel}
+            onClick={() => onUpdate({ relationship: rel })}
+          >
+            {RELATIONSHIP_LABELS[rel]}
+          </Chip>
+        ))}
+      </ChipGroup>
 
-      {/* Age Range (Optional) */}
-      <div>
-        <label className="block mb-2 text-sm font-medium text-[var(--navy-700)]">
-          Age range{' '}
-          <span className="font-normal text-[var(--gray-400)]">(optional)</span>
-        </label>
-        <ChipGroup
-          options={ageRanges}
-          selected={recipient.ageRange ? [recipient.ageRange] : []}
-          onChange={(selected) =>
-            onUpdate({ ageRange: selected[0] || undefined })
-          }
-          multiple={false}
-          size="sm"
-        />
-      </div>
+      {/* Age range (optional) */}
+      <ChipGroup label="Age range (optional)">
+        {AGE_RANGES.map((age) => (
+          <Chip
+            key={age}
+            selected={recipient.ageRange === age}
+            onClick={() =>
+              onUpdate({ ageRange: recipient.ageRange === age ? undefined : age })
+            }
+          >
+            {AGE_RANGE_LABELS[age]}
+          </Chip>
+        ))}
+      </ChipGroup>
 
-      {/* Vibe Tags (Optional) */}
+      {/* Vibe tags (optional) */}
       <div>
-        <label className="block mb-2 text-sm font-medium text-[var(--navy-700)]">
-          Their vibe{' '}
-          <span className="font-normal text-[var(--gray-400)]">
-            (select all that apply)
-          </span>
+        <label className="block mb-2 text-sm font-medium text-[var(--dark-200)]">
+          Vibe / personality (optional)
         </label>
-        <ChipGroup
-          options={vibeTags}
-          selected={recipient.vibeTags}
-          onChange={(selected) => onUpdate({ vibeTags: selected as VibeTag[] })}
-          multiple
-          size="sm"
-        />
+        <p className="text-xs text-[var(--dark-400)] mb-3">
+          Select tags that describe them
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {VIBE_TAGS.map((vibe) => (
+            <Chip
+              key={vibe}
+              selected={recipient.vibeTags.includes(vibe)}
+              onClick={() => {
+                const newVibes = recipient.vibeTags.includes(vibe)
+                  ? recipient.vibeTags.filter((v) => v !== vibe)
+                  : [...recipient.vibeTags, vibe];
+                onUpdate({ vibeTags: newVibes });
+              }}
+            >
+              {VIBE_TAG_LABELS[vibe]}
+            </Chip>
+          ))}
+        </div>
       </div>
     </div>
   );
 }
 
 export default RecipientBuilder;
-

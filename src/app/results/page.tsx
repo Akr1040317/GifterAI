@@ -127,11 +127,11 @@ export default function ResultsPage() {
   // Redirect if no recipients
   if (recipients.length === 0) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-8 text-center">
-        <h1 className="text-2xl font-bold text-[var(--navy-900)] mb-4">
+      <div className="min-h-screen bg-hero flex flex-col items-center justify-center p-8 text-center">
+        <h1 className="text-2xl font-bold text-white mb-4">
           No recipients found
         </h1>
-        <p className="text-[var(--navy-600)] mb-6">
+        <p className="text-[var(--dark-300)] mb-6">
           Please complete the onboarding wizard first to get gift recommendations.
         </p>
         <Link href="/onboarding/1">
@@ -144,16 +144,16 @@ export default function ResultsPage() {
   // Loading state
   if (isGenerating) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-8 text-center bg-gradient-warm">
+      <div className="min-h-screen bg-hero flex flex-col items-center justify-center p-8 text-center">
         <div className="w-24 h-24 mb-8 relative">
-          <div className="absolute inset-0 rounded-full border-4 border-[var(--gray-200)]"></div>
+          <div className="absolute inset-0 rounded-full border-4 border-[var(--dark-700)]"></div>
           <div className="absolute inset-0 rounded-full border-4 border-[var(--coral-500)] border-t-transparent animate-spin"></div>
-          <div className="absolute inset-4 rounded-full bg-gradient-to-br from-[var(--coral-500)] to-[var(--gold-400)] animate-pulse-soft"></div>
+          <div className="absolute inset-4 rounded-full bg-gradient-to-br from-[var(--coral-500)] to-[var(--coral-600)] animate-pulse-soft"></div>
         </div>
-        <h1 className="text-2xl font-bold text-[var(--navy-900)] mb-4 heading-display">
+        <h1 className="text-2xl font-bold text-white mb-4 heading-display">
           Finding perfect gifts...
         </h1>
-        <p className="text-[var(--navy-600)]">
+        <p className="text-[var(--dark-300)]">
           Searching across retailers and ranking products for your recipients
         </p>
       </div>
@@ -161,19 +161,19 @@ export default function ResultsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--gray-50)]">
+    <div className="min-h-screen bg-[var(--dark-950)]">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-white border-b border-[var(--gray-200)]">
+      <header className="sticky top-0 z-40 glass border-b border-[var(--dark-700)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <Link href="/" className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[var(--coral-500)] to-[var(--gold-400)] flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[var(--coral-500)] to-[var(--coral-600)] flex items-center justify-center">
                 <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
                 </svg>
               </div>
-              <span className="text-lg font-bold text-[var(--navy-900)] heading-display hidden sm:block">
-                GiftCart<span className="text-[var(--coral-500)]">AI</span>
+              <span className="text-lg font-bold text-white heading-display hidden sm:block">
+                GiftCart<span className="text-[var(--coral-400)]">AI</span>
               </span>
             </Link>
 
@@ -211,9 +211,9 @@ export default function ResultsPage() {
               {/* Cart button */}
               <button
                 onClick={() => setIsCartOpen(true)}
-                className="relative p-2 hover:bg-[var(--gray-100)] rounded-lg transition-colors"
+                className="relative p-2 hover:bg-[var(--dark-700)] rounded-lg transition-colors"
               >
-                <svg className="w-6 h-6 text-[var(--navy-700)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-6 h-6 text-[var(--dark-200)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
                 </svg>
                 {cart.itemCount > 0 && (
@@ -231,10 +231,10 @@ export default function ResultsPage() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-32">
         {/* Page Title */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-[var(--navy-900)] heading-display mb-2">
+          <h1 className="text-3xl font-bold text-white heading-display mb-2">
             Gift Recommendations
           </h1>
-          <p className="text-[var(--navy-600)]">
+          <p className="text-[var(--dark-300)]">
             Personalized picks for {recipients.length === 1 ? activeRecipient?.name : `${recipients.length} recipients`}
           </p>
         </div>
@@ -248,25 +248,25 @@ export default function ResultsPage() {
 
         {/* Active Recipient Info */}
         {activeRecipient && (
-          <div className="mb-8 p-4 bg-white rounded-xl border border-[var(--gray-200)]">
+          <div className="mb-8 p-4 bg-[var(--dark-800)] rounded-xl border border-[var(--dark-700)]">
             <div className="flex flex-wrap items-center gap-4">
               <div>
-                <span className="text-sm text-[var(--gray-500)]">Shopping for</span>
-                <h2 className="text-lg font-bold text-[var(--navy-900)]">
+                <span className="text-sm text-[var(--dark-400)]">Shopping for</span>
+                <h2 className="text-lg font-bold text-white">
                   {activeRecipient.name || 'Recipient'}
                 </h2>
               </div>
-              <div className="h-8 w-px bg-[var(--gray-200)] hidden sm:block" />
+              <div className="h-8 w-px bg-[var(--dark-700)] hidden sm:block" />
               <div>
-                <span className="text-sm text-[var(--gray-500)]">Budget</span>
-                <p className="font-semibold text-[var(--navy-900)]">
+                <span className="text-sm text-[var(--dark-400)]">Budget</span>
+                <p className="font-semibold text-white">
                   ${(activeRecipient.budgetCents / 100).toFixed(0)}
                 </p>
               </div>
-              <div className="h-8 w-px bg-[var(--gray-200)] hidden sm:block" />
+              <div className="h-8 w-px bg-[var(--dark-700)] hidden sm:block" />
               <div>
-                <span className="text-sm text-[var(--gray-500)]">Need by</span>
-                <p className="font-semibold text-[var(--navy-900)]">
+                <span className="text-sm text-[var(--dark-400)]">Need by</span>
+                <p className="font-semibold text-white">
                   {activeRecipient.needByDate
                     ? new Date(activeRecipient.needByDate).toLocaleDateString('en-US', {
                         month: 'short',
@@ -277,20 +277,20 @@ export default function ResultsPage() {
               </div>
               {activeRecipient.interests.length > 0 && (
                 <>
-                  <div className="h-8 w-px bg-[var(--gray-200)] hidden sm:block" />
+                  <div className="h-8 w-px bg-[var(--dark-700)] hidden sm:block" />
                   <div className="flex-1">
-                    <span className="text-sm text-[var(--gray-500)]">Interests</span>
+                    <span className="text-sm text-[var(--dark-400)]">Interests</span>
                     <div className="flex flex-wrap gap-1 mt-1">
                       {activeRecipient.interests.slice(0, 4).map((interest) => (
                         <span
                           key={interest}
-                          className="px-2 py-0.5 bg-[var(--coral-50)] text-[var(--coral-700)] text-xs rounded-full"
+                          className="px-2 py-0.5 bg-[var(--coral-500)]/20 text-[var(--coral-400)] text-xs rounded-full"
                         >
                           {interest}
                         </span>
                       ))}
                       {activeRecipient.interests.length > 4 && (
-                        <span className="px-2 py-0.5 text-[var(--gray-500)] text-xs">
+                        <span className="px-2 py-0.5 text-[var(--dark-400)] text-xs">
                           +{activeRecipient.interests.length - 4} more
                         </span>
                       )}
@@ -305,7 +305,7 @@ export default function ResultsPage() {
         {/* Recommendation Lanes */}
         {!activeRecs ? (
           <div className="text-center py-12">
-            <p className="text-[var(--navy-600)]">No recommendations generated yet.</p>
+            <p className="text-[var(--dark-300)]">No recommendations generated yet.</p>
             <Button className="mt-4" onClick={generateRecommendations}>
               Generate Recommendations
             </Button>
@@ -376,7 +376,28 @@ export default function ResultsPage() {
         onSuccess={handleSignupSuccess}
         trigger={signupTrigger}
       />
+
+      {/* Footer with retailer attribution - Required for API compliance */}
+      <footer className="fixed bottom-0 left-0 right-0 bg-[var(--dark-900)]/95 backdrop-blur-sm border-t border-[var(--dark-700)] py-3 z-30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-center gap-6 text-xs text-[var(--dark-400)]">
+            <span>Product data powered by:</span>
+            <a 
+              href="https://developer.bestbuy.com" 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+            >
+              <img 
+                src="https://developer.bestbuy.com/images/bestbuy-logo.png" 
+                alt="Best Buy Developer API" 
+                className="h-4 w-auto"
+              />
+            </a>
+            {/* Add more retailer logos as you integrate them */}
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
-

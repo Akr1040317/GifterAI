@@ -256,3 +256,6 @@ export const COMMON_INTERESTS = [
   'Home Decor',
 ];
 
+
+
+

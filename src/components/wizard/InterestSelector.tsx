@@ -1,13 +1,30 @@
 'use client';
 
-import { useState } from 'react';
 import { Chip, ChipGroup } from '@/components/ui/Chip';
 import { SearchInput } from '@/components/ui/Input';
-import {
-  AvoidConstraint,
-  AVOID_CONSTRAINT_LABELS,
-  COMMON_INTERESTS,
-} from '@/lib/types/onboarding';
+import { AvoidConstraint, AVOID_CONSTRAINT_LABELS } from '@/lib/types/onboarding';
+
+// Predefined interest categories
+const INTEREST_CATEGORIES = {
+  'Tech & Gaming': ['Gaming', 'Smart Home', 'Gadgets', 'Photography', 'VR/AR', 'Coding'],
+  'Sports & Fitness': ['Yoga', 'Running', 'Golf', 'Cycling', 'Gym', 'Hiking', 'Swimming'],
+  'Arts & Crafts': ['Painting', 'Drawing', 'Knitting', 'Woodworking', 'Pottery', 'Jewelry Making'],
+  'Food & Drink': ['Cooking', 'Baking', 'Coffee', 'Wine', 'BBQ', 'Cocktails', 'Tea'],
+  'Entertainment': ['Movies', 'Music', 'Books', 'Podcasts', 'Board Games', 'Puzzles'],
+  'Lifestyle': ['Fashion', 'Skincare', 'Home Decor', 'Gardening', 'Travel', 'Pets'],
+};
+
+const ALL_INTERESTS = Object.values(INTEREST_CATEGORIES).flat();
+
+const AVOID_OPTIONS: AvoidConstraint[] = [
+  'no_fragrance',
+  'no_food',
+  'no_alcohol',
+  'no_electronics',
+  'no_clothing',
+  'no_jewelry',
+  'no_experiences',
+];
 
 interface InterestSelectorProps {
   interests: string[];
@@ -17,10 +34,6 @@ interface InterestSelectorProps {
   onToggleAvoid: (constraint: AvoidConstraint) => void;
 }
 
-const avoidOptions: { value: AvoidConstraint; label: string }[] = Object.entries(
-  AVOID_CONSTRAINT_LABELS
-).map(([value, label]) => ({ value: value as AvoidConstraint, label }));
-
 export function InterestSelector({
   interests,
   avoidConstraints,
@@ -28,138 +41,94 @@ export function InterestSelector({
   onRemoveInterest,
   onToggleAvoid,
 }: InterestSelectorProps) {
-  const [searchValue, setSearchValue] = useState('');
-
-  // Filter out already selected interests from suggestions
-  const availableSuggestions = COMMON_INTERESTS.filter(
-    (interest) => !interests.includes(interest)
-  );
-
-  const handleAddCustomInterest = () => {
-    if (searchValue.trim() && !interests.includes(searchValue.trim())) {
-      onAddInterest(searchValue.trim());
-      setSearchValue('');
-    }
-  };
-
   return (
-    <div className="space-y-8">
-      {/* Interests Section */}
-      <div>
-        <label className="block mb-2 text-sm font-medium text-[var(--navy-700)]">
-          What are they into?
-        </label>
-        <p className="text-sm text-[var(--gray-500)] mb-4">
-          Select from suggestions or add your own interests
-        </p>
-
-        {/* Search/Add Input */}
-        <div className="mb-4">
-          <div className="flex gap-2">
-            <div className="flex-1">
-              <SearchInput
-                value={searchValue}
-                onChange={setSearchValue}
-                suggestions={availableSuggestions}
-                onSuggestionSelect={onAddInterest}
-                placeholder="Search or add interest..."
-              />
-            </div>
-            <button
-              type="button"
-              onClick={handleAddCustomInterest}
-              disabled={!searchValue.trim()}
-              className="
-                px-4 py-2
-                bg-[var(--coral-500)] text-white
-                rounded-xl font-medium
-                hover:bg-[var(--coral-600)]
-                disabled:opacity-50 disabled:cursor-not-allowed
-                transition-colors
-              "
-            >
-              Add
-            </button>
-          </div>
-        </div>
-
-        {/* Selected Interests */}
-        {interests.length > 0 && (
-          <div className="mb-4">
-            <p className="text-xs font-medium text-[var(--gray-500)] mb-2">
-              Selected interests
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {interests.map((interest) => (
-                <Chip
-                  key={interest}
-                  variant="selected"
-                  removable
-                  onRemove={() => onRemoveInterest(interest)}
-                >
-                  {interest}
-                </Chip>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Common Interest Suggestions */}
-        <div>
-          <p className="text-xs font-medium text-[var(--gray-500)] mb-2">
-            Quick add
-          </p>
+    <div className="space-y-6">
+      {/* Selected interests */}
+      {interests.length > 0 && (
+        <div className="p-4 bg-[var(--dark-800)] rounded-xl border border-[var(--dark-700)]">
+          <label className="block mb-3 text-sm font-medium text-[var(--dark-200)]">
+            Selected interests ({interests.length})
+          </label>
           <div className="flex flex-wrap gap-2">
-            {availableSuggestions.slice(0, 12).map((interest) => (
+            {interests.map((interest) => (
               <Chip
                 key={interest}
-                variant="outline"
-                onClick={() => onAddInterest(interest)}
-                leftIcon={
-                  <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M12 4v16m8-8H4"
-                    />
-                  </svg>
-                }
+                selected
+                removable
+                onRemove={() => onRemoveInterest(interest)}
+                variant="interest"
               >
                 {interest}
               </Chip>
             ))}
           </div>
         </div>
+      )}
+
+      {/* Search/add custom interest */}
+      <div>
+        <label className="block mb-2 text-sm font-medium text-[var(--dark-200)]">
+          Add interests
+        </label>
+        <SearchInput
+          placeholder="Search or type custom interest..."
+          suggestions={ALL_INTERESTS.filter((i) => !interests.includes(i))}
+          onSelect={onAddInterest}
+        />
       </div>
 
-      {/* Avoid Constraints Section */}
-      <div>
-        <label className="block mb-2 text-sm font-medium text-[var(--navy-700)]">
-          Anything to avoid?
-        </label>
-        <p className="text-sm text-[var(--gray-500)] mb-4">
-          Let us know about allergies, restrictions, or preferences to skip
-        </p>
+      {/* Interest categories */}
+      <div className="space-y-4">
+        {Object.entries(INTEREST_CATEGORIES).map(([category, items]) => (
+          <div key={category}>
+            <label className="block mb-2 text-sm font-medium text-[var(--dark-300)]">
+              {category}
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {items.map((item) => (
+                <Chip
+                  key={item}
+                  selected={interests.includes(item)}
+                  onClick={() =>
+                    interests.includes(item) ? onRemoveInterest(item) : onAddInterest(item)
+                  }
+                >
+                  {item}
+                </Chip>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
 
-        <ChipGroup
-          options={avoidOptions}
-          selected={avoidConstraints}
-          onChange={(selected) => {
-            // Find what changed
-            const added = selected.find((s) => !avoidConstraints.includes(s as AvoidConstraint));
-            const removed = avoidConstraints.find((c) => !selected.includes(c));
-            
-            if (added) onToggleAvoid(added as AvoidConstraint);
-            if (removed) onToggleAvoid(removed);
-          }}
-          multiple
-          size="sm"
-        />
+      {/* Avoid constraints */}
+      <div className="pt-6 border-t border-[var(--dark-700)]">
+        <label className="block mb-2 text-sm font-medium text-[var(--dark-200)]">
+          Things to avoid
+        </label>
+        <p className="text-xs text-[var(--dark-400)] mb-3">
+          We&apos;ll exclude these from recommendations
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {AVOID_OPTIONS.map((constraint) => (
+            <Chip
+              key={constraint}
+              selected={avoidConstraints.includes(constraint)}
+              onClick={() => onToggleAvoid(constraint)}
+              variant="avoid"
+              icon={
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                </svg>
+              }
+            >
+              {AVOID_CONSTRAINT_LABELS[constraint]}
+            </Chip>
+          ))}
+        </div>
       </div>
     </div>
   );
 }
 
 export default InterestSelector;
-

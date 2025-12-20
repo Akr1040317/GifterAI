@@ -1,167 +1,103 @@
 'use client';
 
-import { useEffect, useCallback, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, ReactNode } from 'react';
 
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title?: string;
-  description?: string;
-  children: React.ReactNode;
+  children: ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl';
   showCloseButton?: boolean;
-  closeOnOverlayClick?: boolean;
-  closeOnEscape?: boolean;
 }
-
-const sizeStyles = {
-  sm: 'max-w-sm',
-  md: 'max-w-md',
-  lg: 'max-w-lg',
-  xl: 'max-w-xl',
-};
 
 export function Modal({
   isOpen,
   onClose,
   title,
-  description,
   children,
   size = 'md',
   showCloseButton = true,
-  closeOnOverlayClick = true,
-  closeOnEscape = true,
 }: ModalProps) {
-  const overlayRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
-
   // Handle escape key
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (closeOnEscape && e.key === 'Escape') {
+  useEffect(() => {
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isOpen) {
         onClose();
       }
-    },
-    [closeOnEscape, onClose]
-  );
+    };
 
-  // Handle overlay click
-  const handleOverlayClick = (e: React.MouseEvent) => {
-    if (closeOnOverlayClick && e.target === overlayRef.current) {
-      onClose();
-    }
-  };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [isOpen, onClose]);
 
-  // Lock body scroll when modal is open
+  // Prevent body scroll when modal is open
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
-      document.addEventListener('keydown', handleKeyDown);
+    } else {
+      document.body.style.overflow = '';
     }
-
     return () => {
       document.body.style.overflow = '';
-      document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, handleKeyDown]);
-
-  // Focus trap
-  useEffect(() => {
-    if (isOpen && contentRef.current) {
-      const focusableElements = contentRef.current.querySelectorAll(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      );
-      const firstElement = focusableElements[0] as HTMLElement;
-      firstElement?.focus();
-    }
   }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const modalContent = (
-    <div
-      ref={overlayRef}
-      onClick={handleOverlayClick}
-      className="
-        fixed inset-0 z-50
-        flex items-center justify-center p-4
-        bg-black/50 backdrop-blur-sm
-        animate-fade-in
-      "
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={title ? 'modal-title' : undefined}
-      aria-describedby={description ? 'modal-description' : undefined}
-    >
+  const sizeStyles = {
+    sm: 'max-w-sm',
+    md: 'max-w-md',
+    lg: 'max-w-lg',
+    xl: 'max-w-xl',
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+      {/* Backdrop */}
       <div
-        ref={contentRef}
+        className="absolute inset-0 bg-black/70 backdrop-blur-sm animate-fade-in"
+        onClick={onClose}
+      />
+
+      {/* Modal */}
+      <div
         className={`
-          w-full ${sizeStyles[size]}
-          bg-white rounded-2xl shadow-2xl
+          relative w-full ${sizeStyles[size]}
+          bg-[var(--dark-900)] border border-[var(--dark-700)]
+          rounded-2xl shadow-2xl
           animate-slide-up
           max-h-[90vh] overflow-y-auto
         `}
       >
+        {/* Header */}
         {(title || showCloseButton) && (
-          <div className="flex items-start justify-between p-6 pb-0">
-            <div>
-              {title && (
-                <h2
-                  id="modal-title"
-                  className="text-xl font-bold text-[var(--navy-900)] heading-display"
-                >
-                  {title}
-                </h2>
-              )}
-              {description && (
-                <p
-                  id="modal-description"
-                  className="mt-1 text-sm text-[var(--navy-600)]"
-                >
-                  {description}
-                </p>
-              )}
-            </div>
+          <div className="flex items-center justify-between p-5 border-b border-[var(--dark-700)]">
+            {title && (
+              <h2 className="text-xl font-semibold text-white heading-display">
+                {title}
+              </h2>
+            )}
             {showCloseButton && (
               <button
                 onClick={onClose}
-                className="
-                  p-2 -m-2 ml-4
-                  text-[var(--gray-400)] hover:text-[var(--gray-600)]
-                  transition-colors rounded-lg
-                  hover:bg-[var(--gray-100)]
-                "
-                aria-label="Close modal"
+                className="p-2 rounded-lg text-[var(--dark-400)] hover:text-white hover:bg-[var(--dark-700)] transition-colors ml-auto"
               >
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M6 18L18 6M6 6l12 12"
-                  />
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
             )}
           </div>
         )}
-        <div className="p-6">{children}</div>
+
+        {/* Content */}
+        <div className="p-5">
+          {children}
+        </div>
       </div>
     </div>
   );
-
-  // Use portal to render modal at document root
-  if (typeof window !== 'undefined') {
-    return createPortal(modalContent, document.body);
-  }
-
-  return null;
 }
 
 // Confirmation modal variant
@@ -171,8 +107,8 @@ interface ConfirmModalProps {
   onConfirm: () => void;
   title: string;
   message: string;
-  confirmLabel?: string;
-  cancelLabel?: string;
+  confirmText?: string;
+  cancelText?: string;
   variant?: 'default' | 'danger';
   isLoading?: boolean;
 }
@@ -183,42 +119,47 @@ export function ConfirmModal({
   onConfirm,
   title,
   message,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  confirmText = 'Confirm',
+  cancelText = 'Cancel',
   variant = 'default',
   isLoading = false,
 }: ConfirmModalProps) {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title} size="sm">
-      <p className="text-[var(--navy-600)] mb-6">{message}</p>
-      <div className="flex gap-3 justify-end">
+      <p className="text-[var(--dark-300)] mb-6">{message}</p>
+      
+      <div className="flex gap-3">
         <button
           onClick={onClose}
           disabled={isLoading}
-          className="
-            px-4 py-2 font-medium rounded-xl
-            text-[var(--navy-600)]
-            hover:bg-[var(--gray-100)]
-            transition-colors
-          "
+          className="flex-1 px-4 py-2.5 rounded-xl bg-[var(--dark-700)] text-[var(--dark-200)] hover:bg-[var(--dark-600)] transition-colors font-medium"
         >
-          {cancelLabel}
+          {cancelText}
         </button>
         <button
           onClick={onConfirm}
           disabled={isLoading}
           className={`
-            px-4 py-2 font-medium rounded-xl text-white
-            transition-colors
+            flex-1 px-4 py-2.5 rounded-xl font-medium transition-colors
             ${
               variant === 'danger'
-                ? 'bg-[var(--error)] hover:bg-red-600'
-                : 'bg-[var(--coral-500)] hover:bg-[var(--coral-600)]'
+                ? 'bg-red-500 text-white hover:bg-red-600'
+                : 'bg-gradient-to-r from-[var(--coral-500)] to-[var(--coral-600)] text-white hover:from-[var(--coral-400)] hover:to-[var(--coral-500)]'
             }
             ${isLoading ? 'opacity-50 cursor-not-allowed' : ''}
           `}
         >
-          {isLoading ? 'Loading...' : confirmLabel}
+          {isLoading ? (
+            <span className="flex items-center justify-center gap-2">
+              <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+              </svg>
+              Loading...
+            </span>
+          ) : (
+            confirmText
+          )}
         </button>
       </div>
     </Modal>
@@ -226,4 +167,3 @@ export function ConfirmModal({
 }
 
 export default Modal;
-

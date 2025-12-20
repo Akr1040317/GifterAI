@@ -16,38 +16,44 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary: `
-    bg-[var(--coral-500)] text-white
-    hover:bg-[var(--coral-600)]
-    active:bg-[var(--coral-700)]
-    shadow-md hover:shadow-lg
+    bg-gradient-to-r from-[var(--coral-500)] to-[var(--coral-600)]
+    text-white
+    hover:from-[var(--coral-400)] hover:to-[var(--coral-500)]
+    active:from-[var(--coral-600)] active:to-[var(--coral-700)]
+    shadow-lg shadow-[var(--coral-500)]/25
+    hover:shadow-xl hover:shadow-[var(--coral-500)]/30
   `,
   secondary: `
-    bg-[var(--navy-800)] text-white
-    hover:bg-[var(--navy-900)]
-    active:bg-[var(--navy-900)]
+    bg-white text-[var(--dark-900)]
+    hover:bg-[var(--dark-100)]
+    active:bg-[var(--dark-200)]
+    shadow-lg
   `,
   outline: `
-    border-2 border-[var(--coral-500)] text-[var(--coral-500)]
-    hover:bg-[var(--coral-50)]
-    active:bg-[var(--coral-100)]
+    border-2 border-[var(--dark-600)] text-[var(--dark-200)]
+    hover:border-[var(--coral-500)] hover:text-[var(--coral-400)]
+    hover:bg-[var(--coral-500)]/10
+    active:bg-[var(--coral-500)]/20
   `,
   ghost: `
-    text-[var(--navy-700)]
-    hover:bg-[var(--gray-100)]
-    active:bg-[var(--gray-200)]
+    text-[var(--dark-300)]
+    hover:text-white
+    hover:bg-[var(--dark-700)]
+    active:bg-[var(--dark-600)]
   `,
   danger: `
     bg-[var(--error)] text-white
-    hover:bg-red-600
-    active:bg-red-700
+    hover:bg-red-500
+    active:bg-red-600
+    shadow-lg shadow-red-500/25
   `,
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
-  sm: 'px-3 py-1.5 text-sm gap-1.5',
-  md: 'px-4 py-2 text-base gap-2',
+  sm: 'px-4 py-2 text-sm gap-1.5',
+  md: 'px-5 py-2.5 text-base gap-2',
   lg: 'px-6 py-3 text-lg gap-2',
-  xl: 'px-8 py-4 text-xl gap-3',
+  xl: 'px-8 py-4 text-lg gap-3',
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -134,4 +140,3 @@ function LoadingSpinner({ size }: { size: ButtonSize }) {
 }
 
 export default Button;
-

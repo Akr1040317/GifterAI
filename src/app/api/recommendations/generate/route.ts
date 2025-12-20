@@ -1,18 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Recipient, Occasion } from '@/lib/types/onboarding';
 import { NormalizedProduct, RecommendationsByRecipient, LanedRecommendations } from '@/lib/types/product';
-import { BestBuyAdapter } from '@/lib/adapters/bestbuy';
-import { amazonAdapter, walmartAdapter, targetAdapter, dicksAdapter } from '@/lib/adapters/mock';
-import { buildSearchQueries, scoreProduct, assignToLanes, RetailerAdapter } from '@/lib/adapters/interface';
-
-// Initialize adapters
-const adapters: RetailerAdapter[] = [
-  new BestBuyAdapter(),
-  amazonAdapter,
-  walmartAdapter,
-  targetAdapter,
-  dicksAdapter,
-];
+import { 
+  ALL_GIFTS, 
+  CuratedGift, 
+  getRecommendationsForRecipient,
+  filterGifts,
+  RecipientType 
+} from '@/lib/data/giftDatabase';
 
 interface GenerateRequest {
   recipients: Recipient[];
@@ -53,91 +48,206 @@ async function generateForRecipient(
   recipient: Recipient,
   occasion: Occasion
 ): Promise<LanedRecommendations> {
-  // Build search queries based on recipient profile
-  const queries = buildSearchQueries(
-    recipient.interests,
-    recipient.vibeTags,
-    recipient.relationship,
-    occasion
+  // Map relationship to recipient type for filtering
+  const recipientTypeMap: Record<string, RecipientType> = {
+    parent: 'parents',
+    sibling: 'friend',
+    spouse: 'him',
+    partner: 'him',
+    child: 'kids',
+    grandparent: 'grandparents',
+    friend: 'friend',
+    coworker: 'coworker',
+    boss: 'coworker',
+    teacher: 'coworker',
+    neighbor: 'friend',
+    in_law: 'parents',
+  };
+  
+  const recipientType = recipientTypeMap[recipient.relationship] || 'friend';
+  
+  // Filter gifts within budget (allow up to 20% over for flexibility)
+  const budgetGifts = ALL_GIFTS.filter(
+    g => g.price.amountCents <= recipient.budgetCents * 1.2
   );
-
-  // Collect products from all adapters
-  const allProducts: NormalizedProduct[] = [];
-  const seenIds = new Set<string>();
-
-  // Query each adapter with each search query (in parallel for speed)
-  const queryPromises = queries.flatMap((searchQuery) =>
-    adapters.map(async (adapter) => {
-      try {
-        const products = await adapter.searchProducts(searchQuery.query, {
-          maxPriceCents: recipient.budgetCents * 1.2, // Allow slightly over budget
-          minPriceCents: Math.max(1000, recipient.budgetCents * 0.2), // At least 20% of budget
-        });
-        return products;
-      } catch (error) {
-        console.error(`Error querying ${adapter.retailer}:`, error);
-        return [];
-      }
-    })
-  );
-
-  const results = await Promise.all(queryPromises);
-
-  // Deduplicate and collect products
-  results.flat().forEach((product) => {
-    if (!seenIds.has(product.id)) {
-      seenIds.add(product.id);
-      allProducts.push(product);
+  
+  // Score all gifts
+  const scoredGifts = budgetGifts.map(gift => ({
+    gift,
+    score: scoreGift(gift, recipient, occasion, recipientType),
+  }));
+  
+  // Sort by score
+  scoredGifts.sort((a, b) => b.score - a.score);
+  
+  // Select top gifts for each lane
+  const safeGifts: CuratedGift[] = [];
+  const personalizedGifts: CuratedGift[] = [];
+  const uniqueGifts: CuratedGift[] = [];
+  
+  for (const { gift, score } of scoredGifts) {
+    // Skip if already added to a lane
+    if ([...safeGifts, ...personalizedGifts, ...uniqueGifts].includes(gift)) continue;
+    
+    // Determine which lane based on characteristics
+    const hasHighRating = (gift.rating || 0) >= 4.5;
+    const hasHighReviews = (gift.reviewCount || 0) >= 10000;
+    const matchesInterests = recipient.interests.some(interest =>
+      gift.interests.some(gi => gi.toLowerCase().includes(interest.toLowerCase())) ||
+      (gift.tags || []).some(t => t.toLowerCase().includes(interest.toLowerCase()))
+    );
+    const matchesVibes = recipient.vibeTags.some(vibe =>
+      gift.vibes.includes(vibe as any)
+    );
+    
+    // Safe: High rating + high reviews + broad appeal
+    if (safeGifts.length < 6 && hasHighRating && hasHighReviews) {
+      safeGifts.push(gift);
     }
+    // Personalized: Matches interests
+    else if (personalizedGifts.length < 6 && matchesInterests) {
+      personalizedGifts.push(gift);
+    }
+    // Unique: Matches vibes, lower review count (niche)
+    else if (uniqueGifts.length < 6 && (matchesVibes || (gift.reviewCount || 0) < 50000)) {
+      uniqueGifts.push(gift);
+    }
+    
+    // Stop if all lanes are full
+    if (safeGifts.length >= 6 && personalizedGifts.length >= 6 && uniqueGifts.length >= 6) {
+      break;
+    }
+  }
+  
+  // Ensure we have at least some gifts in each lane
+  const allItems = [...safeGifts, ...personalizedGifts, ...uniqueGifts];
+  if (allItems.length < 6) {
+    // Add more from top scored if we don't have enough
+    for (const { gift } of scoredGifts.slice(0, 18)) {
+      if (!allItems.includes(gift)) {
+        if (safeGifts.length < 6) safeGifts.push(gift);
+        else if (personalizedGifts.length < 6) personalizedGifts.push(gift);
+        else if (uniqueGifts.length < 6) uniqueGifts.push(gift);
+      }
+    }
+  }
+  
+  // Convert to NormalizedProduct with explanations
+  const toProduct = (gift: CuratedGift): NormalizedProduct => ({
+    id: gift.id,
+    retailer: gift.retailer,
+    retailerProductId: gift.retailerProductId,
+    title: gift.title,
+    brand: gift.brand,
+    imageUrl: gift.imageUrl,
+    price: gift.price,
+    rating: gift.rating,
+    reviewCount: gift.reviewCount,
+    availability: gift.availability,
+    delivery: gift.delivery,
+    productUrl: gift.productUrl,
+    whyThisFits: generateExplanation(gift, recipient),
+    tags: gift.tags,
   });
-
-  // Score products
-  const scoredProducts = allProducts.map((product) => ({
-    product,
-    score: scoreProduct(
-      product,
-      recipient.interests,
-      recipient.budgetCents,
-      recipient.needByDate,
-      recipient.sliders
-    ),
-  }));
-
-  // Sort by score and take top products
-  scoredProducts.sort((a, b) => b.score - a.score);
-  const topProducts = scoredProducts.slice(0, 20);
-
-  // Add AI explanations
-  const productsWithExplanations = topProducts.map(({ product, score }) => ({
-    product: {
-      ...product,
-      whyThisFits: generateExplanation(product, recipient, score),
-    },
-    score,
-  }));
-
-  // Assign to lanes
-  const lanes = assignToLanes(productsWithExplanations, recipient.sliders);
-
+  
+  const allProducts = [...safeGifts, ...personalizedGifts, ...uniqueGifts].map(toProduct);
+  
   return {
     recipientId: recipient.id,
     generatedAt: new Date().toISOString(),
-    items: productsWithExplanations.map((p) => p.product),
-    lanes,
+    items: allProducts,
+    lanes: {
+      safe: safeGifts.map(g => g.id),
+      personalized: personalizedGifts.map(g => g.id),
+      unique: uniqueGifts.map(g => g.id),
+    },
   };
 }
 
-function generateExplanation(
-  product: NormalizedProduct,
+/**
+ * Score a gift based on how well it matches the recipient profile
+ */
+function scoreGift(
+  gift: CuratedGift,
   recipient: Recipient,
-  score: number
+  occasion: Occasion,
+  recipientType: RecipientType
+): number {
+  let score = 0;
+  
+  // Recipient type match (30 points)
+  if (gift.recipientTypes.includes(recipientType)) {
+    score += 30;
+  }
+  
+  // Occasion match (20 points)
+  if (gift.occasions.includes(occasion)) {
+    score += 20;
+  }
+  
+  // Interest matches (15 points each, max 45)
+  const interestMatches = recipient.interests.filter(interest =>
+    gift.interests.some(gi => gi.toLowerCase().includes(interest.toLowerCase())) ||
+    (gift.tags || []).some(t => t.toLowerCase().includes(interest.toLowerCase()))
+  );
+  score += Math.min(interestMatches.length * 15, 45);
+  
+  // Vibe matches (10 points each, max 30)
+  const vibeMatches = recipient.vibeTags.filter(vibe =>
+    gift.vibes.includes(vibe as any)
+  );
+  score += Math.min(vibeMatches.length * 10, 30);
+  
+  // Rating bonus (up to 20 points)
+  if (gift.rating) {
+    score += (gift.rating - 4) * 20; // 4.5 rating = 10 points, 5.0 = 20 points
+  }
+  
+  // Price fit (20 points if within 60-100% of budget)
+  const priceRatio = gift.price.amountCents / recipient.budgetCents;
+  if (priceRatio >= 0.6 && priceRatio <= 1.0) {
+    score += 20;
+  } else if (priceRatio < 0.6 && priceRatio >= 0.3) {
+    score += 10;
+  }
+  
+  // Slider preferences
+  const { practicalSentimental, safeUnique, budgetPremium } = recipient.sliders;
+  
+  // Practical vs Sentimental (based on category)
+  const practicalCategories = ['tech', 'kitchen', 'fitness', 'outdoor'];
+  const sentimentalCategories = ['books', 'home', 'beauty', 'fashion'];
+  if (practicalSentimental < 50 && practicalCategories.includes(gift.category)) {
+    score += 10;
+  } else if (practicalSentimental > 50 && sentimentalCategories.includes(gift.category)) {
+    score += 10;
+  }
+  
+  // Budget vs Premium (based on price and brand)
+  if (budgetPremium > 60 && gift.price.amountCents > recipient.budgetCents * 0.7) {
+    score += 10; // Prefers premium, gift is higher end
+  } else if (budgetPremium < 40 && gift.price.amountCents < recipient.budgetCents * 0.5) {
+    score += 10; // Prefers budget-friendly
+  }
+  
+  return score;
+}
+
+function generateExplanation(
+  gift: CuratedGift,
+  recipient: Recipient
 ): string {
+  // If the gift already has a good explanation, use it
+  if (gift.whyThisFits && gift.whyThisFits.length > 10) {
+    return gift.whyThisFits;
+  }
+  
   const reasons: string[] = [];
 
   // Check for interest matches
   const matchedInterests = recipient.interests.filter((interest) =>
-    product.title.toLowerCase().includes(interest.toLowerCase()) ||
-    product.tags?.some((tag) => tag.toLowerCase().includes(interest.toLowerCase()))
+    gift.interests.some((gi) => gi.toLowerCase().includes(interest.toLowerCase())) ||
+    (gift.tags || []).some((tag) => tag.toLowerCase().includes(interest.toLowerCase()))
   );
 
   if (matchedInterests.length > 0) {
@@ -145,58 +255,50 @@ function generateExplanation(
   }
 
   // Check rating
-  if (product.rating && product.rating >= 4.5) {
+  if (gift.rating && gift.rating >= 4.5) {
     reasons.push('highly rated');
   }
 
   // Check reviews
-  if (product.reviewCount && product.reviewCount >= 1000) {
+  if (gift.reviewCount && gift.reviewCount >= 10000) {
     reasons.push('popular choice');
   }
 
   // Check price
-  const priceRatio = product.price.amountCents / recipient.budgetCents;
+  const priceRatio = gift.price.amountCents / recipient.budgetCents;
   if (priceRatio >= 0.8 && priceRatio <= 1.0) {
     reasons.push('great value for budget');
   } else if (priceRatio < 0.5) {
     reasons.push('budget-friendly option');
   }
 
-  // Check delivery
-  if (product.delivery?.estimatedDeliveryDate && recipient.needByDate) {
-    const deliveryDate = new Date(product.delivery.estimatedDeliveryDate);
-    const needBy = new Date(recipient.needByDate);
-    if (deliveryDate <= needBy) {
-      reasons.push('arrives in time');
-    }
-  }
-
   // Check vibe matches
-  const vibeMatches: Record<string, string[]> = {
-    tech_savvy: ['tech', 'gadget', 'smart', 'electronic'],
-    outdoorsy: ['outdoor', 'adventure', 'camping'],
-    foodie: ['kitchen', 'cooking', 'food', 'gourmet'],
-    bookworm: ['book', 'reading', 'kindle'],
-    gamer: ['gaming', 'game', 'console'],
-    sporty: ['fitness', 'sports', 'athletic'],
-    cozy: ['cozy', 'comfort', 'warm', 'blanket'],
-  };
-
-  recipient.vibeTags.forEach((vibe) => {
-    const keywords = vibeMatches[vibe];
-    if (keywords) {
-      const hasMatch = product.tags?.some((tag) =>
-        keywords.some((kw) => tag.toLowerCase().includes(kw))
-      );
-      if (hasMatch) {
-        reasons.push(`fits their ${vibe.replace('_', ' ')} vibe`);
-      }
-    }
-  });
+  const matchedVibes = recipient.vibeTags.filter((vibe) =>
+    gift.vibes.includes(vibe as any)
+  );
+  
+  if (matchedVibes.length > 0) {
+    const vibeLabels: Record<string, string> = {
+      tech_savvy: 'tech-forward',
+      outdoorsy: 'outdoor',
+      foodie: 'foodie',
+      bookworm: 'literary',
+      gamer: 'gamer',
+      sporty: 'athletic',
+      cozy: 'cozy',
+      minimalist: 'minimalist',
+      luxurious: 'premium',
+      creative: 'creative',
+      practical: 'practical',
+      trendy: 'trendy',
+    };
+    const vibeLabel = vibeLabels[matchedVibes[0]] || matchedVibes[0];
+    reasons.push(`fits their ${vibeLabel} style`);
+  }
 
   // Build explanation
   if (reasons.length === 0) {
-    return product.whyThisFits || `Great ${product.brand || ''} gift from ${product.retailer}.`;
+    return gift.whyThisFits || `Great ${gift.brand || ''} gift for any occasion.`;
   }
 
   const uniqueReasons = [...new Set(reasons)].slice(0, 2);

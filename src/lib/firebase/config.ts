@@ -1,38 +1,32 @@
-// Firebase configuration
-// Note: Firebase SDK is not installed due to disk space constraints
-// This is a placeholder configuration that can be enabled when Firebase is installed
+import { initializeApp, getApps } from 'firebase/app';
+import { getAuth } from 'firebase/auth';
+import { getFirestore } from 'firebase/firestore';
+import { getAnalytics, isSupported } from 'firebase/analytics';
 
-export const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || '',
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || '',
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || '',
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || '',
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || '',
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || '',
+// Your web app's Firebase configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyDPnZcre7Es-LotJ6Zi04nICeHZjINZbxU",
+  authDomain: "giftcart-ai.firebaseapp.com",
+  projectId: "giftcart-ai",
+  storageBucket: "giftcart-ai.firebasestorage.app",
+  messagingSenderId: "712715911516",
+  appId: "1:712715911516:web:f05c29d75c811658a9c199",
+  measurementId: "G-W3Z815GNLN"
 };
 
-// Mock Firebase app for development without Firebase SDK
-export const mockFirebaseApp = {
-  name: '[DEFAULT]',
-  options: firebaseConfig,
+// Initialize Firebase (prevent multiple initializations)
+const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
+
+// Initialize Firebase services
+export const auth = getAuth(app);
+export const db = getFirestore(app);
+
+// Initialize Analytics (only in browser)
+export const initAnalytics = async () => {
+  if (typeof window !== 'undefined' && await isSupported()) {
+    return getAnalytics(app);
+  }
+  return null;
 };
 
-// Check if Firebase is properly configured
-export const isFirebaseConfigured = () => {
-  return !!(
-    firebaseConfig.apiKey &&
-    firebaseConfig.authDomain &&
-    firebaseConfig.projectId
-  );
-};
-
-/*
-// Uncomment when Firebase is installed:
-
-import { initializeApp, getApps, getApp } from 'firebase/app';
-
-export const firebaseApp = !getApps().length 
-  ? initializeApp(firebaseConfig) 
-  : getApp();
-*/
-
+export default app;

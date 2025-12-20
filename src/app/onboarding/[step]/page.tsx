@@ -5,8 +5,7 @@ import { useEffect } from 'react';
 import { useOnboardingStore, selectCanProceedFromStep } from '@/lib/store/onboardingStore';
 import { WizardNavigation } from '@/components/wizard/WizardNavigation';
 import { Button } from '@/components/ui/Button';
-import { Chip, ChipGroup } from '@/components/ui/Chip';
-import { Input } from '@/components/ui/Input';
+import { Chip } from '@/components/ui/Chip';
 import { BudgetSlider } from '@/components/ui/Slider';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { RecipientBuilder } from '@/components/wizard/RecipientBuilder';
@@ -16,28 +15,27 @@ import {
   Occasion,
   AcquisitionSource,
   RecipientCount,
-  OCCASION_LABELS,
 } from '@/lib/types/onboarding';
 
 // Step components
 function Step1Welcome() {
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] text-center">
-      <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-[var(--coral-500)] to-[var(--gold-400)] flex items-center justify-center mb-8 animate-slide-up">
+      <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-[var(--coral-500)] to-[var(--coral-600)] flex items-center justify-center mb-8 animate-slide-up">
         <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
         </svg>
       </div>
       
-      <h1 className="heading-display heading-2 text-[var(--navy-900)] mb-4 animate-slide-up stagger-2">
+      <h1 className="heading-display text-3xl sm:text-4xl text-white mb-4 animate-slide-up stagger-2">
         Let&apos;s find the <span className="text-gradient">perfect gifts</span>
       </h1>
       
-      <p className="text-lg text-[var(--navy-600)] mb-8 max-w-md animate-slide-up stagger-3">
+      <p className="text-lg text-[var(--dark-300)] mb-8 max-w-md animate-slide-up stagger-3">
         In just a few minutes, we&apos;ll learn about your recipients and find personalized gift ideas from top retailers.
       </p>
       
-      <div className="flex items-center gap-6 text-sm text-[var(--gray-500)] animate-slide-up stagger-4">
+      <div className="flex flex-wrap items-center justify-center gap-6 text-sm text-[var(--dark-400)] animate-slide-up stagger-4">
         <div className="flex items-center gap-2">
           <svg className="w-5 h-5 text-[var(--success)]" fill="currentColor" viewBox="0 0 20 20">
             <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
@@ -91,10 +89,10 @@ function Step2Intent() {
   return (
     <div className="space-y-8">
       <div className="text-center">
-        <h1 className="heading-display text-2xl text-[var(--navy-900)] mb-2">
+        <h1 className="heading-display text-2xl sm:text-3xl text-white mb-2">
           What&apos;s the occasion?
         </h1>
-        <p className="text-[var(--navy-600)]">
+        <p className="text-[var(--dark-300)]">
           This helps us suggest appropriate gifts
         </p>
       </div>
@@ -109,19 +107,19 @@ function Step2Intent() {
               flex flex-col items-center gap-2
               ${
                 occasion === occ.value
-                  ? 'border-[var(--coral-500)] bg-[var(--coral-50)]'
-                  : 'border-[var(--gray-200)] hover:border-[var(--gray-300)] bg-white'
+                  ? 'border-[var(--coral-500)] bg-[var(--coral-500)]/20'
+                  : 'border-[var(--dark-700)] hover:border-[var(--dark-600)] bg-[var(--dark-800)]'
               }
             `}
           >
             <span className="text-2xl">{occ.icon}</span>
-            <span className="text-sm font-medium text-[var(--navy-700)]">{occ.label}</span>
+            <span className="text-sm font-medium text-white">{occ.label}</span>
           </button>
         ))}
       </div>
 
       <div>
-        <label className="block mb-2 text-sm font-medium text-[var(--navy-700)]">
+        <label className="block mb-3 text-sm font-medium text-[var(--dark-200)]">
           How did you hear about us?
         </label>
         <div className="flex flex-wrap gap-2">
@@ -153,10 +151,10 @@ function Step3RecipientCount() {
   return (
     <div className="space-y-8">
       <div className="text-center">
-        <h1 className="heading-display text-2xl text-[var(--navy-900)] mb-2">
+        <h1 className="heading-display text-2xl sm:text-3xl text-white mb-2">
           How many people are you shopping for?
         </h1>
-        <p className="text-[var(--navy-600)]">
+        <p className="text-[var(--dark-300)]">
           You can always add more later
         </p>
       </div>
@@ -171,15 +169,15 @@ function Step3RecipientCount() {
               text-left
               ${
                 recipientCount === count.value
-                  ? 'border-[var(--coral-500)] bg-[var(--coral-50)]'
-                  : 'border-[var(--gray-200)] hover:border-[var(--gray-300)] bg-white'
+                  ? 'border-[var(--coral-500)] bg-[var(--coral-500)]/20'
+                  : 'border-[var(--dark-700)] hover:border-[var(--dark-600)] bg-[var(--dark-800)]'
               }
             `}
           >
-            <span className="text-3xl font-bold text-[var(--navy-900)] heading-display">
+            <span className="text-3xl font-bold text-white heading-display">
               {count.label}
             </span>
-            <p className="text-sm text-[var(--navy-600)] mt-1">{count.description}</p>
+            <p className="text-sm text-[var(--dark-300)] mt-1">{count.description}</p>
           </button>
         ))}
       </div>
@@ -200,7 +198,7 @@ function Step4RecipientDetails() {
   if (!currentRecipient) {
     return (
       <div className="text-center py-12">
-        <p className="text-[var(--navy-600)]">No recipients found. Please go back and select a recipient count.</p>
+        <p className="text-[var(--dark-300)]">No recipients found. Please go back and select a recipient count.</p>
       </div>
     );
   }
@@ -208,10 +206,10 @@ function Step4RecipientDetails() {
   return (
     <div className="space-y-6">
       <div className="text-center">
-        <h1 className="heading-display text-2xl text-[var(--navy-900)] mb-2">
+        <h1 className="heading-display text-2xl sm:text-3xl text-white mb-2">
           Tell us about your recipient
         </h1>
-        <p className="text-[var(--navy-600)]">
+        <p className="text-[var(--dark-300)]">
           The more details, the better the recommendations
         </p>
       </div>
@@ -228,7 +226,7 @@ function Step4RecipientDetails() {
                 ${
                   idx === currentRecipientIndex
                     ? 'bg-[var(--coral-500)] text-white'
-                    : 'bg-[var(--gray-100)] text-[var(--navy-600)] hover:bg-[var(--gray-200)]'
+                    : 'bg-[var(--dark-700)] text-[var(--dark-300)] hover:bg-[var(--dark-600)]'
                 }
               `}
             >
@@ -264,10 +262,10 @@ function Step5Budget() {
   return (
     <div className="space-y-8">
       <div className="text-center">
-        <h1 className="heading-display text-2xl text-[var(--navy-900)] mb-2">
+        <h1 className="heading-display text-2xl sm:text-3xl text-white mb-2">
           Budget & timeline for {currentRecipient.name || 'this recipient'}
         </h1>
-        <p className="text-[var(--navy-600)]">
+        <p className="text-[var(--dark-300)]">
           We&apos;ll find gifts that fit your budget and arrive on time
         </p>
       </div>
@@ -284,7 +282,7 @@ function Step5Budget() {
                 ${
                   idx === currentRecipientIndex
                     ? 'bg-[var(--coral-500)] text-white'
-                    : 'bg-[var(--gray-100)] text-[var(--navy-600)] hover:bg-[var(--gray-200)]'
+                    : 'bg-[var(--dark-700)] text-[var(--dark-300)] hover:bg-[var(--dark-600)]'
                 }
               `}
             >
@@ -294,9 +292,9 @@ function Step5Budget() {
         </div>
       )}
 
-      <div className="space-y-6 p-6 bg-white rounded-2xl shadow-sm">
+      <div className="space-y-6 p-6 bg-[var(--dark-800)] rounded-2xl border border-[var(--dark-700)]">
         <div>
-          <label className="block mb-4 text-sm font-medium text-[var(--navy-700)]">
+          <label className="block mb-4 text-sm font-medium text-[var(--dark-200)]">
             Budget
           </label>
           <BudgetSlider
@@ -334,10 +332,10 @@ function Step6Interests() {
   return (
     <div className="space-y-6">
       <div className="text-center">
-        <h1 className="heading-display text-2xl text-[var(--navy-900)] mb-2">
+        <h1 className="heading-display text-2xl sm:text-3xl text-white mb-2">
           Interests for {currentRecipient.name || 'this recipient'}
         </h1>
-        <p className="text-[var(--navy-600)]">
+        <p className="text-[var(--dark-300)]">
           Help us understand what they love (and what to avoid)
         </p>
       </div>
@@ -354,7 +352,7 @@ function Step6Interests() {
                 ${
                   idx === currentRecipientIndex
                     ? 'bg-[var(--coral-500)] text-white'
-                    : 'bg-[var(--gray-100)] text-[var(--navy-600)] hover:bg-[var(--gray-200)]'
+                    : 'bg-[var(--dark-700)] text-[var(--dark-300)] hover:bg-[var(--dark-600)]'
                 }
               `}
             >
@@ -390,10 +388,10 @@ function Step7Preferences() {
   return (
     <div className="space-y-6">
       <div className="text-center">
-        <h1 className="heading-display text-2xl text-[var(--navy-900)] mb-2">
+        <h1 className="heading-display text-2xl sm:text-3xl text-white mb-2">
           Fine-tune preferences
         </h1>
-        <p className="text-[var(--navy-600)]">
+        <p className="text-[var(--dark-300)]">
           Adjust these sliders to get better matches
         </p>
       </div>
@@ -410,7 +408,7 @@ function Step7Preferences() {
                 ${
                   idx === currentRecipientIndex
                     ? 'bg-[var(--coral-500)] text-white'
-                    : 'bg-[var(--gray-100)] text-[var(--navy-600)] hover:bg-[var(--gray-200)]'
+                    : 'bg-[var(--dark-700)] text-[var(--dark-300)] hover:bg-[var(--dark-600)]'
                 }
               `}
             >
@@ -467,32 +465,32 @@ function Step8Generate() {
       {isGenerating ? (
         <>
           <div className="w-24 h-24 mb-8 relative">
-            <div className="absolute inset-0 rounded-full border-4 border-[var(--gray-200)]"></div>
+            <div className="absolute inset-0 rounded-full border-4 border-[var(--dark-700)]"></div>
             <div className="absolute inset-0 rounded-full border-4 border-[var(--coral-500)] border-t-transparent animate-spin"></div>
-            <div className="absolute inset-4 rounded-full bg-gradient-to-br from-[var(--coral-500)] to-[var(--gold-400)] animate-pulse-soft"></div>
+            <div className="absolute inset-4 rounded-full bg-gradient-to-br from-[var(--coral-500)] to-[var(--coral-600)] animate-pulse-soft"></div>
           </div>
           
-          <h1 className="heading-display text-2xl text-[var(--navy-900)] mb-4">
+          <h1 className="heading-display text-2xl text-white mb-4">
             Finding perfect gifts...
           </h1>
           
-          <p className="text-[var(--navy-600)] max-w-md">
+          <p className="text-[var(--dark-300)] max-w-md">
             Searching across retailers and matching products to your recipients&apos; interests
           </p>
         </>
       ) : (
         <>
-          <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-[var(--coral-500)] to-[var(--gold-400)] flex items-center justify-center mb-8">
+          <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-[var(--coral-500)] to-[var(--coral-600)] flex items-center justify-center mb-8">
             <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
             </svg>
           </div>
           
-          <h1 className="heading-display text-2xl text-[var(--navy-900)] mb-4">
+          <h1 className="heading-display text-2xl text-white mb-4">
             Ready to find gifts!
           </h1>
           
-          <p className="text-[var(--navy-600)] mb-8 max-w-md">
+          <p className="text-[var(--dark-300)] mb-8 max-w-md">
             We&apos;ll search top retailers and use AI to match products with{' '}
             {recipients.length === 1
               ? `${recipients[0].name || 'your recipient'}'s`
@@ -501,12 +499,12 @@ function Step8Generate() {
           </p>
 
           {/* Summary */}
-          <div className="w-full max-w-sm bg-[var(--gray-50)] rounded-xl p-4 mb-8 text-left">
-            <h3 className="font-semibold text-[var(--navy-800)] mb-3">Summary</h3>
+          <div className="w-full max-w-sm bg-[var(--dark-800)] rounded-xl p-4 mb-8 text-left border border-[var(--dark-700)]">
+            <h3 className="font-semibold text-white mb-3">Summary</h3>
             {recipients.map((r) => (
-              <div key={r.id} className="flex justify-between items-center py-2 border-b border-[var(--gray-200)] last:border-0">
-                <span className="text-[var(--navy-700)]">{r.name || 'Unnamed'}</span>
-                <span className="text-sm text-[var(--gray-500)]">
+              <div key={r.id} className="flex justify-between items-center py-2 border-b border-[var(--dark-700)] last:border-0">
+                <span className="text-[var(--dark-200)]">{r.name || 'Unnamed'}</span>
+                <span className="text-sm text-[var(--dark-400)]">
                   ${(r.budgetCents / 100).toFixed(0)} budget
                 </span>
               </div>
@@ -598,4 +596,3 @@ export default function OnboardingStepPage() {
     </div>
   );
 }
-

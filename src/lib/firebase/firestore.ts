@@ -1,36 +1,163 @@
-// Firestore utilities
-// Note: Firebase SDK is not installed due to disk space constraints
-// Using mock data layer for development
+'use client';
 
-import { Recipient } from '@/lib/types/onboarding';
-import { NormalizedProduct, CartItem, RecommendationsByRecipient } from '@/lib/types/product';
+import { 
+  collection, 
+  doc, 
+  setDoc, 
+  getDoc, 
+  getDocs,
+  updateDoc,
+  deleteDoc,
+  query,
+  where,
+  orderBy,
+  serverTimestamp,
+  Timestamp
+} from 'firebase/firestore';
+import { db } from './config';
+import type { Recipient } from '@/lib/types/onboarding';
+import type { NormalizedProduct, CartItem } from '@/lib/types/product';
 
-// Firestore document types (matching the schema from the plan)
-export interface UserDoc {
-  createdAt: string;
+// ============================================
+// USER OPERATIONS
+// ============================================
+
+export interface UserProfile {
   email: string;
   displayName: string | null;
-  acquisitionSource: string;
-  primaryIntent: string;
+  photoURL: string | null;
+  acquisitionSource?: string;
+  primaryIntent?: string;
   planCount: number;
+  createdAt: Timestamp;
+  lastLoginAt?: Timestamp;
 }
 
-export interface RecipientDoc extends Recipient {
-  createdAt: string;
-  updatedAt: string;
+export const getUserProfile = async (uid: string): Promise<UserProfile | null> => {
+  const userRef = doc(db, 'users', uid);
+  const userSnap = await getDoc(userRef);
+  
+  if (userSnap.exists()) {
+    return userSnap.data() as UserProfile;
+  }
+  return null;
+};
+
+export const updateUserProfile = async (uid: string, data: Partial<UserProfile>) => {
+  const userRef = doc(db, 'users', uid);
+  await updateDoc(userRef, {
+    ...data,
+    updatedAt: serverTimestamp(),
+  });
+};
+
+// ============================================
+// RECIPIENT OPERATIONS
+// ============================================
+
+export interface FirestoreRecipient extends Omit<Recipient, 'id'> {
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
 }
 
-export interface PlanDoc {
+export const saveRecipient = async (uid: string, recipient: Recipient) => {
+  const recipientRef = doc(db, 'users', uid, 'recipients', recipient.id);
+  await setDoc(recipientRef, {
+    name: recipient.name,
+    relationship: recipient.relationship,
+    ageRange: recipient.ageRange,
+    vibeTags: recipient.vibeTags,
+    interests: recipient.interests,
+    avoidConstraints: recipient.avoidConstraints,
+    sliders: recipient.sliders,
+    budgetCents: recipient.budgetCents,
+    needByDate: recipient.needByDate,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+};
+
+export const getRecipients = async (uid: string): Promise<Recipient[]> => {
+  const recipientsRef = collection(db, 'users', uid, 'recipients');
+  const q = query(recipientsRef, orderBy('createdAt', 'desc'));
+  const snapshot = await getDocs(q);
+  
+  return snapshot.docs.map(doc => ({
+    id: doc.id,
+    ...doc.data(),
+  })) as Recipient[];
+};
+
+export const deleteRecipient = async (uid: string, recipientId: string) => {
+  const recipientRef = doc(db, 'users', uid, 'recipients', recipientId);
+  await deleteDoc(recipientRef);
+};
+
+// ============================================
+// PLAN OPERATIONS
+// ============================================
+
+export interface Plan {
+  id: string;
   status: 'draft' | 'ready' | 'purchased';
   recipientIds: string[];
   currency: 'USD';
-  createdAt: string;
-  updatedAt: string;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
 }
 
-export interface RecommendationDoc {
+export const createPlan = async (uid: string, recipientIds: string[]): Promise<string> => {
+  const plansRef = collection(db, 'users', uid, 'plans');
+  const planDoc = doc(plansRef);
+  
+  await setDoc(planDoc, {
+    status: 'draft',
+    recipientIds,
+    currency: 'USD',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  
+  return planDoc.id;
+};
+
+export const getPlan = async (uid: string, planId: string): Promise<Plan | null> => {
+  const planRef = doc(db, 'users', uid, 'plans', planId);
+  const planSnap = await getDoc(planRef);
+  
+  if (planSnap.exists()) {
+    return { id: planSnap.id, ...planSnap.data() } as Plan;
+  }
+  return null;
+};
+
+export const getPlans = async (uid: string): Promise<Plan[]> => {
+  const plansRef = collection(db, 'users', uid, 'plans');
+  const q = query(plansRef, orderBy('createdAt', 'desc'));
+  const snapshot = await getDocs(q);
+  
+  return snapshot.docs.map(doc => ({
+    id: doc.id,
+    ...doc.data(),
+  })) as Plan[];
+};
+
+export const updatePlanStatus = async (uid: string, planId: string, status: Plan['status']) => {
+  const planRef = doc(db, 'users', uid, 'plans', planId);
+  await updateDoc(planRef, {
+    status,
+    updatedAt: serverTimestamp(),
+  });
+};
+
+// ============================================
+// RECOMMENDATIONS OPERATIONS
+// ============================================
+
+export interface Recommendation {
+  id: string;
   recipientId: string;
-  generatedAt: string;
+  generatedAt: Timestamp;
   items: NormalizedProduct[];
   lanes: {
     safe: string[];
@@ -39,254 +166,180 @@ export interface RecommendationDoc {
   };
 }
 
-export interface CartItemDoc {
+export const saveRecommendations = async (
+  uid: string, 
+  planId: string, 
+  recipientId: string,
+  items: NormalizedProduct[],
+  lanes: Recommendation['lanes']
+) => {
+  const recsRef = collection(db, 'users', uid, 'plans', planId, 'recommendations');
+  const recDoc = doc(recsRef);
+  
+  await setDoc(recDoc, {
+    recipientId,
+    generatedAt: serverTimestamp(),
+    items,
+    lanes,
+  });
+  
+  return recDoc.id;
+};
+
+export const getRecommendations = async (uid: string, planId: string): Promise<Recommendation[]> => {
+  const recsRef = collection(db, 'users', uid, 'plans', planId, 'recommendations');
+  const snapshot = await getDocs(recsRef);
+  
+  return snapshot.docs.map(doc => ({
+    id: doc.id,
+    ...doc.data(),
+  })) as Recommendation[];
+};
+
+export const getRecommendationsByRecipient = async (
+  uid: string, 
+  planId: string, 
+  recipientId: string
+): Promise<Recommendation[]> => {
+  const recsRef = collection(db, 'users', uid, 'plans', planId, 'recommendations');
+  const q = query(recsRef, where('recipientId', '==', recipientId));
+  const snapshot = await getDocs(q);
+  
+  return snapshot.docs.map(doc => ({
+    id: doc.id,
+    ...doc.data(),
+  })) as Recommendation[];
+};
+
+// ============================================
+// CART OPERATIONS
+// ============================================
+
+export interface FirestoreCartItem {
   recipientId: string;
   product: NormalizedProduct;
   quantity: number;
-  addedAt: string;
+  addedAt: Timestamp;
 }
 
-export interface EventDoc {
-  eventName: string;
-  payload: Record<string, unknown>;
-  timestamp: string;
-  userId?: string;
-  sessionId: string;
-}
-
-// Mock data storage (in-memory for development)
-const mockStorage = {
-  users: new Map<string, UserDoc>(),
-  recipients: new Map<string, RecipientDoc>(),
-  plans: new Map<string, PlanDoc>(),
-  recommendations: new Map<string, RecommendationDoc>(),
-  cartItems: new Map<string, CartItemDoc>(),
-  events: new Map<string, EventDoc>(),
-};
-
-// Session ID for anonymous event tracking
-const getSessionId = () => {
-  if (typeof window === 'undefined') return 'server';
-  
-  let sessionId = sessionStorage.getItem('giftcart-session-id');
-  if (!sessionId) {
-    sessionId = `session-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-    sessionStorage.setItem('giftcart-session-id', sessionId);
-  }
-  return sessionId;
-};
-
-// User operations
-export const createUser = async (
+export const addToCart = async (
   uid: string, 
-  email: string, 
-  displayName: string | null,
-  acquisitionSource: string,
-  primaryIntent: string
-): Promise<UserDoc> => {
-  const user: UserDoc = {
-    createdAt: new Date().toISOString(),
-    email,
-    displayName,
-    acquisitionSource,
-    primaryIntent,
-    planCount: 0,
-  };
-  mockStorage.users.set(uid, user);
-  return user;
-};
-
-export const getUser = async (uid: string): Promise<UserDoc | null> => {
-  return mockStorage.users.get(uid) || null;
-};
-
-// Recipient operations
-export const saveRecipient = async (
-  uid: string,
-  recipient: Recipient
-): Promise<RecipientDoc> => {
-  const doc: RecipientDoc = {
-    ...recipient,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  };
-  mockStorage.recipients.set(`${uid}:${recipient.id}`, doc);
-  return doc;
-};
-
-export const getRecipients = async (uid: string): Promise<RecipientDoc[]> => {
-  const recipients: RecipientDoc[] = [];
-  mockStorage.recipients.forEach((doc, key) => {
-    if (key.startsWith(`${uid}:`)) {
-      recipients.push(doc);
-    }
-  });
-  return recipients;
-};
-
-// Plan operations
-export const createPlan = async (
-  uid: string,
-  recipientIds: string[]
-): Promise<{ planId: string; plan: PlanDoc }> => {
-  const planId = `plan-${Date.now()}`;
-  const plan: PlanDoc = {
-    status: 'draft',
-    recipientIds,
-    currency: 'USD',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  };
-  mockStorage.plans.set(`${uid}:${planId}`, plan);
+  planId: string, 
+  recipientId: string,
+  product: NormalizedProduct,
+  quantity: number = 1
+) => {
+  const cartRef = collection(db, 'users', uid, 'plans', planId, 'cart');
+  const cartItemDoc = doc(cartRef);
   
-  // Update user plan count
-  const user = mockStorage.users.get(uid);
-  if (user) {
-    user.planCount += 1;
-    mockStorage.users.set(uid, user);
-  }
-  
-  return { planId, plan };
-};
-
-export const getPlans = async (uid: string): Promise<Array<{ id: string; plan: PlanDoc }>> => {
-  const plans: Array<{ id: string; plan: PlanDoc }> = [];
-  mockStorage.plans.forEach((plan, key) => {
-    if (key.startsWith(`${uid}:`)) {
-      const planId = key.replace(`${uid}:`, '');
-      plans.push({ id: planId, plan });
-    }
+  await setDoc(cartItemDoc, {
+    recipientId,
+    product,
+    quantity,
+    addedAt: serverTimestamp(),
   });
-  return plans;
+  
+  return cartItemDoc.id;
 };
 
-// Recommendations operations
-export const saveRecommendations = async (
-  uid: string,
-  planId: string,
-  recommendations: RecommendationsByRecipient
-): Promise<void> => {
-  Object.entries(recommendations).forEach(([recipientId, recs]) => {
-    const doc: RecommendationDoc = {
-      recipientId,
-      generatedAt: recs.generatedAt,
-      items: recs.items,
-      lanes: recs.lanes,
+export const getCartItems = async (uid: string, planId: string): Promise<CartItem[]> => {
+  const cartRef = collection(db, 'users', uid, 'plans', planId, 'cart');
+  const snapshot = await getDocs(cartRef);
+  
+  return snapshot.docs.map(doc => {
+    const data = doc.data() as FirestoreCartItem;
+    return {
+      id: doc.id,
+      recipientId: data.recipientId,
+      product: data.product,
+      quantity: data.quantity,
+      addedAt: data.addedAt?.toDate?.()?.toISOString() || new Date().toISOString(),
     };
-    mockStorage.recommendations.set(`${uid}:${planId}:${recipientId}`, doc);
   });
 };
 
-export const getRecommendations = async (
-  uid: string,
-  planId: string
-): Promise<RecommendationsByRecipient> => {
-  const recommendations: RecommendationsByRecipient = {};
-  mockStorage.recommendations.forEach((doc, key) => {
-    if (key.startsWith(`${uid}:${planId}:`)) {
-      recommendations[doc.recipientId] = doc;
-    }
-  });
-  return recommendations;
+export const updateCartItemQuantity = async (
+  uid: string, 
+  planId: string, 
+  cartItemId: string, 
+  quantity: number
+) => {
+  const cartItemRef = doc(db, 'users', uid, 'plans', planId, 'cart', cartItemId);
+  await updateDoc(cartItemRef, { quantity });
 };
 
-// Cart operations
-export const saveCartItem = async (
-  uid: string,
-  planId: string,
-  item: CartItem
-): Promise<void> => {
-  const doc: CartItemDoc = {
-    recipientId: item.recipientId,
-    product: item.product,
-    quantity: item.quantity,
-    addedAt: item.addedAt,
-  };
-  mockStorage.cartItems.set(`${uid}:${planId}:${item.id}`, doc);
+export const removeFromCart = async (uid: string, planId: string, cartItemId: string) => {
+  const cartItemRef = doc(db, 'users', uid, 'plans', planId, 'cart', cartItemId);
+  await deleteDoc(cartItemRef);
 };
 
-export const getCartItems = async (
-  uid: string,
-  planId: string
-): Promise<CartItem[]> => {
-  const items: CartItem[] = [];
-  mockStorage.cartItems.forEach((doc, key) => {
-    if (key.startsWith(`${uid}:${planId}:`)) {
-      const itemId = key.split(':')[2];
-      items.push({
-        id: itemId,
-        recipientId: doc.recipientId,
-        product: doc.product,
-        quantity: doc.quantity,
-        addedAt: doc.addedAt,
-      });
-    }
-  });
-  return items;
-};
+// ============================================
+// EVENTS TRACKING
+// ============================================
 
-// Event tracking
+export type EventName = 
+  | 'onboarding_step_viewed'
+  | 'onboarding_step_completed'
+  | 'results_viewed'
+  | 'signup_prompt_shown'
+  | 'signup_completed'
+  | 'product_clicked'
+  | 'cart_item_added';
+
 export const trackEvent = async (
-  eventName: string,
+  eventName: EventName, 
   payload: Record<string, unknown>,
-  userId?: string
-): Promise<void> => {
-  const eventId = `event-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-  const event: EventDoc = {
+  uid?: string
+) => {
+  const eventsRef = uid 
+    ? collection(db, 'users', uid, 'events')
+    : collection(db, 'events');
+  
+  const eventDoc = doc(eventsRef);
+  
+  await setDoc(eventDoc, {
     eventName,
     payload,
-    timestamp: new Date().toISOString(),
-    userId,
-    sessionId: getSessionId(),
-  };
-  mockStorage.events.set(eventId, event);
+    timestamp: serverTimestamp(),
+    ...(uid ? {} : { anonymous: true }),
+  });
   
-  // Also log to console in development
-  if (process.env.NODE_ENV === 'development') {
-    console.log('[Event]', eventName, payload);
-  }
+  return eventDoc.id;
 };
 
-// Event types for type safety
-export const EventNames = {
-  ONBOARDING_STEP_VIEWED: 'onboarding_step_viewed',
-  ONBOARDING_STEP_COMPLETED: 'onboarding_step_completed',
-  RESULTS_VIEWED: 'results_viewed',
-  SIGNUP_PROMPT_SHOWN: 'signup_prompt_shown',
-  SIGNUP_COMPLETED: 'signup_completed',
-  PRODUCT_CLICKED: 'product_clicked',
-  CART_ITEM_ADDED: 'cart_item_added',
-  CART_ITEM_REMOVED: 'cart_item_removed',
-  FEEDBACK_GIVEN: 'feedback_given',
-} as const;
+// ============================================
+// SYNC ONBOARDING STATE
+// ============================================
 
-/*
-// Uncomment when Firebase is installed:
-
-import { 
-  getFirestore, 
-  collection, 
-  doc, 
-  setDoc, 
-  getDoc, 
-  getDocs, 
-  query, 
-  where,
-  addDoc,
-  updateDoc,
-  serverTimestamp
-} from 'firebase/firestore';
-import { firebaseApp } from './config';
-
-export const db = getFirestore(firebaseApp);
-
-// Collection references
-export const usersRef = collection(db, 'users');
-export const eventsRef = collection(db, 'events');
-
-// Document helpers
-export const getUserRef = (uid: string) => doc(db, 'users', uid);
-export const getRecipientsRef = (uid: string) => collection(db, 'users', uid, 'recipients');
-export const getPlansRef = (uid: string) => collection(db, 'users', uid, 'plans');
-*/
-
+export const syncOnboardingToFirestore = async (
+  uid: string,
+  recipients: Recipient[],
+  cart: CartItem[],
+  acquisitionSource?: string,
+  primaryIntent?: string
+) => {
+  // Update user profile with acquisition data
+  if (acquisitionSource || primaryIntent) {
+    await updateUserProfile(uid, {
+      acquisitionSource,
+      primaryIntent,
+      planCount: 1,
+    });
+  }
+  
+  // Save all recipients
+  for (const recipient of recipients) {
+    await saveRecipient(uid, recipient);
+  }
+  
+  // Create a plan with all recipient IDs
+  const recipientIds = recipients.map(r => r.id);
+  const planId = await createPlan(uid, recipientIds);
+  
+  // Save cart items to the plan
+  for (const item of cart) {
+    await addToCart(uid, planId, item.recipientId, item.product, item.quantity);
+  }
+  
+  return planId;
+};

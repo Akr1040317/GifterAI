@@ -1,113 +1,94 @@
 'use client';
 
-import { useOnboardingStore } from '@/lib/store/onboardingStore';
+const STEPS = [
+  { number: 1, label: 'Start' },
+  { number: 2, label: 'Occasion' },
+  { number: 3, label: 'Count' },
+  { number: 4, label: 'Details' },
+  { number: 5, label: 'Budget' },
+  { number: 6, label: 'Interests' },
+  { number: 7, label: 'Preferences' },
+  { number: 8, label: 'Generate' },
+];
 
 interface WizardProgressProps {
   currentStep: number;
-  totalSteps?: number;
 }
 
-const STEP_LABELS = [
-  'Welcome',
-  'About You',
-  'Recipients',
-  'Details',
-  'Budget',
-  'Interests',
-  'Preferences',
-  'Generate',
-];
-
-export function WizardProgress({ currentStep, totalSteps = 8 }: WizardProgressProps) {
-  const { completedSteps } = useOnboardingStore();
-
+export function WizardProgress({ currentStep }: WizardProgressProps) {
   return (
     <div className="w-full">
-      {/* Mobile: Simple progress bar */}
-      <div className="md:hidden">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-medium text-[var(--navy-700)]">
-            Step {currentStep} of {totalSteps}
-          </span>
-          <span className="text-sm text-[var(--navy-500)]">
-            {STEP_LABELS[currentStep - 1]}
-          </span>
-        </div>
-        <div className="h-2 bg-[var(--gray-200)] rounded-full overflow-hidden">
-          <div
-            className="h-full bg-gradient-to-r from-[var(--coral-400)] to-[var(--coral-500)] transition-all duration-500 ease-out"
-            style={{ width: `${(currentStep / totalSteps) * 100}%` }}
-          />
-        </div>
+      {/* Progress bar */}
+      <div className="relative h-1 bg-[var(--dark-700)] rounded-full overflow-hidden mb-3">
+        <div
+          className="absolute inset-y-0 left-0 bg-gradient-to-r from-[var(--coral-500)] to-[var(--coral-400)] rounded-full transition-all duration-500 ease-out"
+          style={{ width: `${((currentStep - 1) / (STEPS.length - 1)) * 100}%` }}
+        />
       </div>
 
-      {/* Desktop: Step indicators */}
-      <div className="hidden md:block">
-        <div className="flex items-center justify-between">
-          {Array.from({ length: totalSteps }, (_, i) => {
-            const stepNum = i + 1;
-            const isCompleted = completedSteps.includes(stepNum);
-            const isCurrent = currentStep === stepNum;
-            const isPast = stepNum < currentStep;
+      {/* Step indicators - simplified for mobile */}
+      <div className="hidden sm:flex justify-between">
+        {STEPS.map((step) => {
+          const isCompleted = currentStep > step.number;
+          const isCurrent = currentStep === step.number;
+          const isPending = currentStep < step.number;
 
-            return (
-              <div key={stepNum} className="flex items-center">
-                {/* Step circle */}
-                <div className="flex flex-col items-center">
-                  <div
-                    className={`
-                      w-10 h-10 rounded-full flex items-center justify-center
-                      font-semibold text-sm transition-all duration-300
-                      ${
-                        isCurrent
-                          ? 'bg-[var(--coral-500)] text-white shadow-lg shadow-[var(--coral-200)]'
-                          : isCompleted || isPast
-                          ? 'bg-[var(--coral-100)] text-[var(--coral-600)]'
-                          : 'bg-[var(--gray-100)] text-[var(--gray-400)]'
-                      }
-                    `}
-                  >
-                    {isCompleted || isPast ? (
-                      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                        <path
-                          fillRule="evenodd"
-                          d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                          clipRule="evenodd"
-                        />
-                      </svg>
-                    ) : (
-                      stepNum
-                    )}
-                  </div>
-                  <span
-                    className={`
-                      mt-2 text-xs font-medium transition-colors
-                      ${isCurrent ? 'text-[var(--coral-600)]' : 'text-[var(--gray-500)]'}
-                    `}
-                  >
-                    {STEP_LABELS[i]}
-                  </span>
-                </div>
-
-                {/* Connector line */}
-                {stepNum < totalSteps && (
-                  <div
-                    className={`
-                      w-full h-0.5 mx-2
-                      ${isPast ? 'bg-[var(--coral-300)]' : 'bg-[var(--gray-200)]'}
-                      transition-colors duration-300
-                    `}
-                    style={{ minWidth: '40px' }}
-                  />
+          return (
+            <div
+              key={step.number}
+              className={`flex flex-col items-center transition-all duration-200 ${
+                isCurrent ? 'scale-105' : ''
+              }`}
+            >
+              <div
+                className={`
+                  w-8 h-8 rounded-full flex items-center justify-center
+                  text-xs font-semibold transition-all duration-200 border-2
+                  ${
+                    isCompleted
+                      ? 'bg-[var(--coral-500)] border-[var(--coral-500)] text-white'
+                      : isCurrent
+                      ? 'bg-[var(--dark-800)] border-[var(--coral-500)] text-[var(--coral-400)]'
+                      : 'bg-[var(--dark-800)] border-[var(--dark-600)] text-[var(--dark-400)]'
+                  }
+                `}
+              >
+                {isCompleted ? (
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                ) : (
+                  step.number
                 )}
               </div>
-            );
-          })}
-        </div>
+              <span
+                className={`
+                  mt-1.5 text-xs font-medium
+                  ${
+                    isCompleted || isCurrent
+                      ? 'text-[var(--dark-200)]'
+                      : 'text-[var(--dark-500)]'
+                  }
+                `}
+              >
+                {step.label}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Mobile: just show current step */}
+      <div className="sm:hidden flex items-center justify-center gap-2">
+        <span className="text-xs text-[var(--dark-400)]">
+          Step {currentStep} of {STEPS.length}
+        </span>
+        <span className="text-xs text-[var(--dark-300)] font-medium">
+          {STEPS.find((s) => s.number === currentStep)?.label}
+        </span>
       </div>
     </div>
   );
 }
 
 export default WizardProgress;
-

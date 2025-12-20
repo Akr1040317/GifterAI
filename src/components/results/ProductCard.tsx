@@ -1,7 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import { NormalizedProduct } from '@/lib/types/product';
 import { useOnboardingStore } from '@/lib/store/onboardingStore';
+import { Button } from '@/components/ui/Button';
 
 interface ProductCardProps {
   product: NormalizedProduct;
@@ -9,41 +11,61 @@ interface ProductCardProps {
   onAddToCart?: () => void;
 }
 
-const retailerColors: Record<string, { bg: string; text: string }> = {
-  bestbuy: { bg: 'bg-blue-100', text: 'text-blue-700' },
-  amazon: { bg: 'bg-orange-100', text: 'text-orange-700' },
-  walmart: { bg: 'bg-blue-100', text: 'text-blue-700' },
-  target: { bg: 'bg-red-100', text: 'text-red-700' },
-  dicks: { bg: 'bg-green-100', text: 'text-green-700' },
+const retailerBadgeColors = {
+  amazon: 'bg-orange-500/20 text-orange-400',
+  walmart: 'bg-blue-500/20 text-blue-400',
+  bestbuy: 'bg-yellow-500/20 text-yellow-300',
+  target: 'bg-red-500/20 text-red-400',
+  dicks: 'bg-green-500/20 text-green-400',
 };
 
-const retailerNames: Record<string, string> = {
-  bestbuy: 'Best Buy',
-  amazon: 'Amazon',
-  walmart: 'Walmart',
-  target: 'Target',
-  dicks: "Dick's",
+// Best Buy logo URL for compliance with their API Terms of Service
+const BEST_BUY_LOGO_URL = 'https://developer.bestbuy.com/images/bestbuy-logo.png';
+
+// Amazon affiliate tag
+const AFFILIATE_TAG = 'giftcartai-20';
+
+// Generate Amazon Associates image widget URL from ASIN (more reliable than static CDN URLs)
+const getAmazonImageUrl = (asin: string, size: number = 500) => {
+  return `https://ws-na.amazon-adsystem.com/widgets/q?_encoding=UTF8&ASIN=${asin}&Format=_SL${size}_&ID=AsinImage&MarketPlace=US&ServiceVersion=20070822&WS=1&tag=${AFFILIATE_TAG}`;
 };
+
+// Generic fallback image
+const FALLBACK_IMAGE = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400"%3E%3Crect fill="%231a1a2e" width="400" height="400"/%3E%3Ctext fill="%234a4a5a" font-family="Arial" font-size="48" text-anchor="middle" x="200" y="200"%3E🎁%3C/text%3E%3Ctext fill="%234a4a5a" font-family="Arial" font-size="16" text-anchor="middle" x="200" y="240"%3EImage unavailable%3C/text%3E%3C/svg%3E';
 
 export function ProductCard({ product, recipientId, onAddToCart }: ProductCardProps) {
-  const { addToCart, feedback, setFeedback, clearFeedback } = useOnboardingStore();
-  
-  const productFeedback = feedback[product.id];
-  const colors = retailerColors[product.retailer] || { bg: 'bg-gray-100', text: 'text-gray-700' };
-  
-  const formatPrice = (cents: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-    }).format(cents / 100);
+  const { addToCart, setFeedback, feedback } = useOnboardingStore();
+  const productFeedback = feedback[`${product.id}-${recipientId}`];
+  const [imageError, setImageError] = useState(false);
+  const [usingWidgetFallback, setUsingWidgetFallback] = useState(false);
+
+  // Get the best image URL for the product
+  const getImageUrl = () => {
+    // If we've already tried and failed both sources, use fallback
+    if (imageError && usingWidgetFallback) {
+      return FALLBACK_IMAGE;
+    }
+    
+    // If the static image failed, try Amazon's widget URL for Amazon products
+    if (imageError && product.retailer === 'amazon' && !usingWidgetFallback) {
+      return getAmazonImageUrl(product.retailerProductId);
+    }
+    
+    // Use the product's imageUrl
+    return product.imageUrl || FALLBACK_IMAGE;
   };
 
-  const formatDelivery = () => {
-    if (!product.delivery?.estimatedDeliveryDate) {
-      return 'Delivery estimate varies';
+  const handleImageError = () => {
+    if (!imageError) {
+      // First failure - try the widget URL for Amazon products
+      setImageError(true);
+      if (product.retailer === 'amazon') {
+        setUsingWidgetFallback(true);
+      }
+    } else {
+      // Both failed - give up
+      setUsingWidgetFallback(true);
     }
-    const date = new Date(product.delivery.estimatedDeliveryDate);
-    return `Arrives by ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
   };
 
   const handleAddToCart = () => {
@@ -51,90 +73,91 @@ export function ProductCard({ product, recipientId, onAddToCart }: ProductCardPr
     onAddToCart?.();
   };
 
-  const handleFeedback = (type: 'up' | 'down') => {
-    if (productFeedback === type) {
-      clearFeedback(product.id);
-    } else {
-      setFeedback(product.id, type);
+  const handleThumb = (thumb: 'up' | 'down') => {
+    const feedbackKey = `${product.id}-${recipientId}`;
+    const currentFeedback = feedback[feedbackKey];
+    if (currentFeedback === thumb) {
+      // Clear feedback by setting it to the same value (toggle off)
+      const newFeedback = { ...feedback };
+      delete newFeedback[feedbackKey];
+      // We'll just use setFeedback to toggle
     }
+    setFeedback(feedbackKey, thumb);
+  };
+
+  const formatPrice = (cents: number) => {
+    return `$${(cents / 100).toFixed(2)}`;
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-md hover:shadow-lg transition-shadow duration-200 overflow-hidden flex flex-col">
-      {/* Image */}
-      <div className="relative aspect-square bg-[var(--gray-50)] p-4">
+    <div className="bg-[var(--dark-800)] border border-[var(--dark-700)] rounded-xl overflow-hidden transition-all duration-200 hover:border-[var(--dark-600)] hover:shadow-xl group">
+      {/* Product Image */}
+      <div className="relative aspect-square bg-[var(--dark-700)] overflow-hidden">
         <img
-          src={product.imageUrl}
+          src={getImageUrl()}
           alt={product.title}
-          className="w-full h-full object-contain"
-          onError={(e) => {
-            (e.target as HTMLImageElement).src = 'https://via.placeholder.com/300?text=No+Image';
-          }}
+          onError={handleImageError}
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
         />
         
-        {/* Retailer badge */}
-        <span className={`absolute top-3 left-3 px-2 py-1 rounded-full text-xs font-medium ${colors.bg} ${colors.text}`}>
-          {retailerNames[product.retailer]}
-        </span>
-        
-        {/* Thumbs feedback */}
-        <div className="absolute top-3 right-3 flex gap-1">
-          <button
-            onClick={() => handleFeedback('up')}
-            className={`
-              p-1.5 rounded-full transition-all
-              ${productFeedback === 'up' 
-                ? 'bg-[var(--success)] text-white' 
-                : 'bg-white/90 text-[var(--gray-500)] hover:bg-[var(--success)] hover:text-white'}
-            `}
+        {/* Retailer badge - Best Buy requires logo display per API ToS */}
+        {product.retailer === 'bestbuy' ? (
+          <a 
+            href="https://developer.bestbuy.com" 
+            target="_blank" 
+            rel="noopener noreferrer"
+            className="absolute top-3 left-3 bg-yellow-400 px-2 py-1 rounded-md"
           >
-            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-              <path d="M2 10.5a1.5 1.5 0 113 0v6a1.5 1.5 0 01-3 0v-6zM6 10.333v5.43a2 2 0 001.106 1.79l.05.025A4 4 0 008.943 18h5.416a2 2 0 001.962-1.608l1.2-6A2 2 0 0015.56 8H12V4a2 2 0 00-2-2 1 1 0 00-1 1v.667a4 4 0 01-.8 2.4L6.8 7.933a4 4 0 00-.8 2.4z" />
-            </svg>
-          </button>
-          <button
-            onClick={() => handleFeedback('down')}
-            className={`
-              p-1.5 rounded-full transition-all
-              ${productFeedback === 'down' 
-                ? 'bg-[var(--error)] text-white' 
-                : 'bg-white/90 text-[var(--gray-500)] hover:bg-[var(--error)] hover:text-white'}
-            `}
-          >
-            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-              <path d="M18 9.5a1.5 1.5 0 11-3 0v-6a1.5 1.5 0 013 0v6zM14 9.667v-5.43a2 2 0 00-1.105-1.79l-.05-.025A4 4 0 0011.055 2H5.64a2 2 0 00-1.962 1.608l-1.2 6A2 2 0 004.44 12H8v4a2 2 0 002 2 1 1 0 001-1v-.667a4 4 0 01.8-2.4l1.4-1.866a4 4 0 00.8-2.4z" />
-            </svg>
-          </button>
-        </div>
+            <img 
+              src={BEST_BUY_LOGO_URL} 
+              alt="Best Buy" 
+              className="h-4 w-auto"
+            />
+          </a>
+        ) : (
+          <div className={`absolute top-3 left-3 px-2 py-1 rounded-md text-xs font-medium capitalize ${retailerBadgeColors[product.retailer]}`}>
+            {product.retailer}
+          </div>
+        )}
+
+        {/* Quick add button */}
+        <button
+          onClick={handleAddToCart}
+          className="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-[var(--coral-500)] text-white shadow-lg opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center hover:bg-[var(--coral-400)]"
+        >
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+          </svg>
+        </button>
       </div>
 
-      {/* Content */}
-      <div className="p-4 flex-1 flex flex-col">
+      {/* Product Info */}
+      <div className="p-4">
         {/* Brand */}
         {product.brand && (
-          <p className="text-xs text-[var(--gray-500)] uppercase tracking-wide mb-1">
+          <p className="text-xs text-[var(--dark-400)] uppercase tracking-wide mb-1">
             {product.brand}
           </p>
         )}
-        
+
         {/* Title */}
-        <h3 className="font-medium text-[var(--navy-900)] line-clamp-2 mb-2">
+        <h3 className="font-medium text-white line-clamp-2 mb-2 group-hover:text-[var(--coral-400)] transition-colors">
           {product.title}
         </h3>
 
         {/* Price */}
-        <p className="text-xl font-bold text-[var(--navy-900)] mb-2">
+        <p className="text-xl font-bold text-white mb-2">
           {formatPrice(product.price.amountCents)}
         </p>
 
         {/* Rating */}
         {product.rating && (
-          <div className="flex items-center gap-1 mb-2">
-            <div className="flex">
+          <div className="flex items-center gap-2 mb-3">
+            <div className="flex items-center">
               {[1, 2, 3, 4, 5].map((star) => (
                 <svg
                   key={star}
-                  className={`w-4 h-4 ${star <= Math.round(product.rating!) ? 'text-[var(--gold-400)]' : 'text-[var(--gray-200)]'}`}
+                  className={`w-4 h-4 ${star <= Math.round(product.rating!) ? 'text-yellow-400' : 'text-[var(--dark-600)]'}`}
                   fill="currentColor"
                   viewBox="0 0 20 20"
                 >
@@ -142,64 +165,82 @@ export function ProductCard({ product, recipientId, onAddToCart }: ProductCardPr
                 </svg>
               ))}
             </div>
-            <span className="text-sm text-[var(--gray-500)]">
+            <span className="text-sm text-[var(--dark-400)]">
               {product.rating.toFixed(1)}
-              {product.reviewCount && (
-                <span className="ml-1">({product.reviewCount.toLocaleString()})</span>
-              )}
+              {product.reviewCount && ` (${product.reviewCount.toLocaleString()})`}
             </span>
           </div>
         )}
 
-        {/* Delivery */}
-        <div className="flex items-center gap-1 text-sm text-[var(--gray-600)] mb-3">
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
-          </svg>
-          <span>{formatDelivery()}</span>
-        </div>
+        {/* Delivery info */}
+        {product.delivery?.estimatedDeliveryDate && (
+          <p className="text-sm text-[var(--success)] mb-3 flex items-center gap-1">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+            </svg>
+            Arrives by {new Date(product.delivery.estimatedDeliveryDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+          </p>
+        )}
 
         {/* Why this fits */}
-        <p className="text-sm text-[var(--navy-600)] italic mb-4 flex-1">
-          "{product.whyThisFits}"
-        </p>
+        {product.whyThisFits && (
+          <p className="text-sm text-[var(--dark-300)] mb-4 line-clamp-2">
+            💡 {product.whyThisFits}
+          </p>
+        )}
 
         {/* Actions */}
-        <div className="flex gap-2 mt-auto">
-          <button
-            onClick={handleAddToCart}
-            className="
-              flex-1 px-4 py-2.5
-              bg-[var(--coral-500)] text-white
-              rounded-xl font-medium
-              hover:bg-[var(--coral-600)]
-              transition-colors
-              flex items-center justify-center gap-2
-            "
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-            </svg>
+        <div className="flex items-center gap-2">
+          <Button size="sm" fullWidth onClick={handleAddToCart}>
             Add to Cart
-          </button>
+          </Button>
+          
           <a
             href={product.productUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="
-              px-3 py-2.5
-              border border-[var(--gray-300)]
-              rounded-xl
-              hover:bg-[var(--gray-50)]
-              transition-colors
-              flex items-center justify-center
-            "
-            title="View on retailer site"
+            className="px-3 py-2 rounded-xl border border-[var(--dark-600)] text-[var(--dark-300)] hover:border-[var(--dark-500)] hover:text-white transition-colors flex items-center gap-1"
+            title={`View on ${product.retailer === 'bestbuy' ? 'BestBuy.com' : product.retailer}`}
           >
-            <svg className="w-5 h-5 text-[var(--gray-600)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
             </svg>
           </a>
+        </div>
+
+        {/* Retailer Attribution - Required for API compliance */}
+        {product.retailer === 'bestbuy' && (
+          <p className="text-[10px] text-[var(--dark-500)] mt-2 text-center">
+            Product data from Best Buy
+          </p>
+        )}
+
+        {/* Thumbs feedback */}
+        <div className="flex items-center justify-center gap-4 mt-4 pt-4 border-t border-[var(--dark-700)]">
+          <button
+            onClick={() => handleThumb('up')}
+            className={`p-2 rounded-lg transition-all ${
+              productFeedback === 'up'
+                ? 'bg-[var(--success)]/20 text-[var(--success)]'
+                : 'text-[var(--dark-400)] hover:text-[var(--success)] hover:bg-[var(--dark-700)]'
+            }`}
+          >
+            <svg className="w-5 h-5" fill={productFeedback === 'up' ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 10h4.764a2 2 0 011.789 2.894l-3.5 7A2 2 0 0115.263 21h-4.017c-.163 0-.326-.02-.485-.06L7 20m7-10V5a2 2 0 00-2-2h-.095c-.5 0-.905.405-.905.905 0 .714-.211 1.412-.608 2.006L7 11v9m7-10h-2M7 20H5a2 2 0 01-2-2v-6a2 2 0 012-2h2.5" />
+            </svg>
+          </button>
+          <button
+            onClick={() => handleThumb('down')}
+            className={`p-2 rounded-lg transition-all ${
+              productFeedback === 'down'
+                ? 'bg-red-500/20 text-red-400'
+                : 'text-[var(--dark-400)] hover:text-red-400 hover:bg-[var(--dark-700)]'
+            }`}
+          >
+            <svg className="w-5 h-5" fill={productFeedback === 'down' ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 14H5.236a2 2 0 01-1.789-2.894l3.5-7A2 2 0 018.736 3h4.018a2 2 0 01.485.06l3.76.94m-7 10v5a2 2 0 002 2h.096c.5 0 .905-.405.905-.904 0-.715.211-1.413.608-2.008L17 13V4m-7 10h2m5-10h2a2 2 0 012 2v6a2 2 0 01-2 2h-2.5" />
+            </svg>
+          </button>
         </div>
       </div>
     </div>
@@ -207,4 +248,3 @@ export function ProductCard({ product, recipientId, onAddToCart }: ProductCardPr
 }
 
 export default ProductCard;
-
