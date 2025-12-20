@@ -87,7 +87,7 @@ const toysAndGames: CuratedGift[] = [
     recipientTypes: ['kids', 'teens'],
     occasions: ['christmas', 'birthday'],
     interests: ['puzzles', 'stem'],
-    vibes: ['Creative', 'Tech-savvy'],
+    vibes: ['creative', 'tech_savvy'],
   },
   {
     id: 'amazon:B0DQNQ1ZVZ',
@@ -106,7 +106,7 @@ const toysAndGames: CuratedGift[] = [
     recipientTypes: ['kids', 'teens'],
     occasions: ['christmas', 'birthday'],
     interests: ['sensory', 'fidget'],
-    vibes: ['Practical'],
+    vibes: ['practical'],
   },
   {
     id: 'amazon:B07W5QM4DP',
@@ -125,7 +125,7 @@ const toysAndGames: CuratedGift[] = [
     recipientTypes: ['kids', 'teens', 'him', 'her'],
     occasions: ['christmas', 'birthday'],
     interests: ['puzzles', 'stem', 'fidget'],
-    vibes: ['Creative', 'Tech-savvy'],
+    vibes: ['creative', 'tech_savvy'],
   },
   {
     id: 'amazon:B00000IZKX',
@@ -144,7 +144,7 @@ const toysAndGames: CuratedGift[] = [
     recipientTypes: ['kids'],
     occasions: ['christmas', 'birthday'],
     interests: ['classic toys'],
-    vibes: ['Classic/Traditional'],
+    vibes: ['classic', 'traditional'],
   },
   {
     id: 'amazon:B0CFBBBSHY',
@@ -163,7 +163,7 @@ const toysAndGames: CuratedGift[] = [
     recipientTypes: ['kids', 'teens', 'her'],
     occasions: ['christmas', 'birthday'],
     interests: ['plush', 'humor'],
-    vibes: ['Sentimental'],
+    vibes: ['cozy'],
   },
   {
     id: 'amazon:B077Z1R28P',
@@ -182,7 +182,7 @@ const toysAndGames: CuratedGift[] = [
     recipientTypes: ['kids', 'teens', 'friend', 'coworker'],
     occasions: ['christmas', 'birthday'],
     interests: ['board games', 'family games'],
-    vibes: ['Adventurous'],
+    vibes: ['adventurous'],
   },
   {
     id: 'amazon:B07B6ZN7P8',
@@ -201,7 +201,7 @@ const toysAndGames: CuratedGift[] = [
     recipientTypes: ['baby', 'kids'],
     occasions: ['christmas', 'birthday'],
     interests: ['learning', 'educational'],
-    vibes: ['Practical'],
+    vibes: ['practical'],
   },
   {
     id: 'amazon:B00JM5GW10',
@@ -220,7 +220,7 @@ const toysAndGames: CuratedGift[] = [
     recipientTypes: ['kids'],
     occasions: ['christmas', 'birthday'],
     interests: ['arts and crafts', 'creative play'],
-    vibes: ['Creative', 'DIY/Maker'],
+    vibes: ['creative'],
   },
   {
     id: 'amazon:B003I64OT6',
@@ -239,7 +239,7 @@ const toysAndGames: CuratedGift[] = [
     recipientTypes: ['friend', 'coworker', 'parents', 'grandparents'],
     occasions: ['christmas', 'birthday'],
     interests: ['dice games', 'party games'],
-    vibes: ['Adventurous'],
+    vibes: ['adventurous'],
   },
   {
     id: 'amazon:B093HBBMPT',
@@ -258,7 +258,7 @@ const toysAndGames: CuratedGift[] = [
     recipientTypes: ['friend', 'coworker', 'parents'],
     occasions: ['christmas', 'birthday'],
     interests: ['party games', 'family games'],
-    vibes: ['Adventurous'],
+    vibes: ['adventurous'],
   },
   {
     id: 'amazon:B0CTWHSSM8',
@@ -277,7 +277,7 @@ const toysAndGames: CuratedGift[] = [
     recipientTypes: ['kids'],
     occasions: ['christmas', 'birthday'],
     interests: ['rc cars', 'vehicles'],
-    vibes: ['Tech-savvy', 'Adventurous'],
+    vibes: ['tech_savvy', 'adventurous'],
   },
   {
     id: 'amazon:B0CHS2VNHC',
@@ -296,7 +296,7 @@ const toysAndGames: CuratedGift[] = [
     recipientTypes: ['kids', 'teens'],
     occasions: ['christmas', 'birthday'],
     interests: ['music', 'karaoke'],
-    vibes: ['Music lover'],
+    vibes: ['trendy'],
   },
   {
     id: 'amazon:B00NQQTZCO',
@@ -315,7 +315,7 @@ const toysAndGames: CuratedGift[] = [
     recipientTypes: ['kids', 'teens', 'friend'],
     occasions: ['christmas', 'birthday'],
     interests: ['card games', 'monopoly'],
-    vibes: ['Adventurous'],
+    vibes: ['adventurous'],
   },
   {
     id: 'amazon:B09LMBLYF1',
@@ -334,7 +334,7 @@ const toysAndGames: CuratedGift[] = [
     recipientTypes: ['kids', 'teens'],
     occasions: ['christmas', 'birthday'],
     interests: ['fidget', 'sensory'],
-    vibes: ['Practical'],
+    vibes: ['practical'],
   },
   {
     id: 'amazon:B087CBJ465',
@@ -353,7 +353,7 @@ const toysAndGames: CuratedGift[] = [
     recipientTypes: ['parents', 'friend'],
     occasions: ['christmas', 'birthday'],
     interests: ['family games', 'conversation'],
-    vibes: ['Sentimental'],
+    vibes: ['cozy'],
   },
   {
     id: 'amazon:B000FGECAI',
@@ -372,7 +372,7 @@ const toysAndGames: CuratedGift[] = [
     recipientTypes: ['kids', 'teens'],
     occasions: ['christmas', 'birthday'],
     interests: ['puzzles', 'brain teasers'],
-    vibes: ['Creative'],
+    vibes: ['creative'],
   },
   {
     id: 'amazon:B00000DMF5',
@@ -391,7 +391,7 @@ const toysAndGames: CuratedGift[] = [
     recipientTypes: ['kids'],
     occasions: ['christmas', 'birthday'],
     interests: ['board games', 'classic games'],
-    vibes: ['Classic/Traditional'],
+    vibes: ['classic', 'traditional'],
   },
   {
     id: 'amazon:B092W7D64G',
@@ -410,7 +410,7 @@ const toysAndGames: CuratedGift[] = [
     recipientTypes: ['kids', 'teens', 'him', 'her'],
     occasions: ['christmas', 'birthday'],
     interests: ['puzzles', 'classic toys'],
-    vibes: ['Creative'],
+    vibes: ['creative'],
   },
   {
     id: 'amazon:B00NHQF6MG',
@@ -429,7 +429,7 @@ const toysAndGames: CuratedGift[] = [
     recipientTypes: ['kids'],
     occasions: ['christmas', 'birthday'],
     interests: ['lego', 'building'],
-    vibes: ['Creative', 'DIY/Maker'],
+    vibes: ['creative'],
   },
   {
     id: 'amazon:B00IUAAK2A',
@@ -448,7 +448,7 @@ const toysAndGames: CuratedGift[] = [
     recipientTypes: ['kids', 'teens'],
     occasions: ['christmas', 'birthday'],
     interests: ['stem', 'puzzles', 'marble runs'],
-    vibes: ['Creative', 'Tech-savvy'],
+    vibes: ['creative', 'tech_savvy'],
   },
 ];
 
@@ -473,7 +473,7 @@ const electronics: CuratedGift[] = [
     recipientTypes: ['him', 'her', 'teens'],
     occasions: ['christmas', 'birthday'],
     interests: ['music', 'technology'],
-    vibes: ['Tech-savvy'],
+    vibes: ['tech_savvy'],
   },
   {
     id: 'amazon:B0CWXNS552',
@@ -492,7 +492,7 @@ const electronics: CuratedGift[] = [
     recipientTypes: ['him', 'her', 'parents'],
     occasions: ['christmas', 'birthday'],
     interests: ['technology', 'organization'],
-    vibes: ['Tech-savvy', 'Practical'],
+    vibes: ['tech_savvy', 'practical'],
   },
   {
     id: 'amazon:B0CNVCQZG1',
@@ -511,7 +511,7 @@ const electronics: CuratedGift[] = [
     recipientTypes: ['him', 'her', 'parents', 'grandparents'],
     occasions: ['christmas', 'birthday'],
     interests: ['reading', 'books'],
-    vibes: ['Bookworm'],
+    vibes: ['bookworm'],
   },
   {
     id: 'amazon:B0CZPLV566',
@@ -530,7 +530,7 @@ const electronics: CuratedGift[] = [
     recipientTypes: ['him', 'her', 'teens'],
     occasions: ['christmas', 'birthday'],
     interests: ['music', 'audio'],
-    vibes: ['Music lover', 'Trendy'],
+    vibes: ['trendy'],
   },
   {
     id: 'amazon:B09B8V1LZ3',
@@ -549,7 +549,7 @@ const electronics: CuratedGift[] = [
     recipientTypes: ['him', 'her', 'parents'],
     occasions: ['christmas', 'birthday'],
     interests: ['smart home', 'technology'],
-    vibes: ['Tech-savvy'],
+    vibes: ['tech_savvy'],
   },
   {
     id: 'amazon:B0BWDWNH5G',
@@ -568,7 +568,7 @@ const electronics: CuratedGift[] = [
     recipientTypes: ['kids'],
     occasions: ['christmas', 'birthday'],
     interests: ['photography', 'creative play'],
-    vibes: ['Creative'],
+    vibes: ['creative'],
   },
   {
     id: 'amazon:B0BFC7WQ6R',
@@ -587,7 +587,7 @@ const electronics: CuratedGift[] = [
     recipientTypes: ['him', 'her', 'parents'],
     occasions: ['christmas', 'birthday'],
     interests: ['smart home', 'technology'],
-    vibes: ['Tech-savvy', 'Practical'],
+    vibes: ['tech_savvy', 'practical'],
   },
   {
     id: 'amazon:B0CFPJYX7P',
@@ -606,7 +606,7 @@ const electronics: CuratedGift[] = [
     recipientTypes: ['him', 'her', 'parents', 'grandparents'],
     occasions: ['christmas', 'birthday'],
     interests: ['reading', 'books'],
-    vibes: ['Bookworm'],
+    vibes: ['bookworm'],
   },
   {
     id: 'amazon:B0CQMRKRV5',
@@ -644,7 +644,7 @@ const electronics: CuratedGift[] = [
     recipientTypes: ['him', 'her', 'teens'],
     occasions: ['christmas', 'birthday'],
     interests: ['music', 'outdoors'],
-    vibes: ['Music lover', 'Adventurous'],
+    vibes: ['trendy', 'adventurous'],
   },
   {
     id: 'amazon:B0C1HGKNG7',
@@ -663,7 +663,7 @@ const electronics: CuratedGift[] = [
     recipientTypes: ['him', 'her', 'teens'],
     occasions: ['christmas', 'birthday'],
     interests: ['music', 'audio'],
-    vibes: ['Music lover'],
+    vibes: ['trendy'],
   },
   {
     id: 'amazon:B0D63657GY',
@@ -682,7 +682,7 @@ const electronics: CuratedGift[] = [
     recipientTypes: ['him', 'her', 'parents', 'grandparents'],
     occasions: ['christmas', 'birthday'],
     interests: ['organization', 'technology'],
-    vibes: ['Practical'],
+    vibes: ['practical'],
   },
   {
     id: 'amazon:B00EB4ADQW',
@@ -701,7 +701,7 @@ const electronics: CuratedGift[] = [
     recipientTypes: ['her', 'teens'],
     occasions: ['christmas', 'birthday'],
     interests: ['photography', 'instant cameras'],
-    vibes: ['Creative', 'Artsy'],
+    vibes: ['creative'],
   },
   {
     id: 'amazon:B0CTNWBT1Z',
@@ -720,7 +720,7 @@ const electronics: CuratedGift[] = [
     recipientTypes: ['him', 'her', 'teens'],
     occasions: ['christmas', 'birthday'],
     interests: ['music', 'portable audio'],
-    vibes: ['Music lover', 'Adventurous'],
+    vibes: ['trendy', 'adventurous'],
   },
   {
     id: 'amazon:B0D4Z9C562',
@@ -739,7 +739,7 @@ const electronics: CuratedGift[] = [
     recipientTypes: ['him', 'her'],
     occasions: ['christmas', 'birthday'],
     interests: ['music', 'premium audio'],
-    vibes: ['Music lover', 'Luxury lover'],
+    vibes: ['trendy', 'luxurious'],
   },
   {
     id: 'amazon:B0BL8WSCH3',
@@ -758,7 +758,7 @@ const electronics: CuratedGift[] = [
     recipientTypes: ['kids'],
     occasions: ['christmas', 'birthday'],
     interests: ['tablets', 'educational'],
-    vibes: ['Tech-savvy'],
+    vibes: ['tech_savvy'],
   },
   {
     id: 'amazon:B09DT48V16',
@@ -777,7 +777,7 @@ const electronics: CuratedGift[] = [
     recipientTypes: ['him', 'her', 'teens'],
     occasions: ['christmas', 'birthday'],
     interests: ['music', 'wireless audio'],
-    vibes: ['Music lover', 'Tech-savvy'],
+    vibes: ['trendy', 'tech_savvy'],
   },
   {
     id: 'amazon:B0C3HCD34R',
@@ -796,7 +796,7 @@ const electronics: CuratedGift[] = [
     recipientTypes: ['him', 'her', 'teens'],
     occasions: ['christmas', 'birthday'],
     interests: ['music', 'noise cancelling'],
-    vibes: ['Music lover'],
+    vibes: ['trendy'],
   },
 ];
 
